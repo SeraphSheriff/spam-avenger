@@ -13,15 +13,13 @@
   /* ------------------------------------------------------------------
    * Spam Avenger for Thunderbird — panel UI engine.
    *
-   * This file used to be injected into mail.google.com as a content
-   * script: it injected a shield button, scraped Gmail's DOM, and
-   * fetched "show original" over HTTP. None of that happens here any
-   * more. Thunderbird gives the popup the raw message through
+   * Thunderbird gives the popup the raw message through
    * browser.messageDisplay / browser.messages (see popup.js), and this
-   * file is simply loaded as a module by popup.html to render the
-   * results and drive the report lanes. The Gmail scraping helpers
-   * below were replaced with Thunderbird-backed equivalents; the rest
-   * of the panel (rendering, history, sightings, lane kits) is intact.
+   * file is loaded as a module by popup.html to render the results and
+   * drive the report lanes. All message data comes from Thunderbird APIs
+   * or the analysed raw source — no page scraping, no injected shield
+   * button, no webmail DOM access. The panel's rendering, history,
+   * sightings, and lane kits are otherwise intact.
    * ------------------------------------------------------------------ */
 
   // One API object for both Thunderbird (`browser`, Promise based) and
@@ -80,8 +78,8 @@
       if (base && typeof base.index === "number") {
         indexed = { url: u, active: true, index: base.index + 1 };
       }
-      // No openerTabId: Thunderbird popups reject it. Retry without index
-      // if Thunderbird refuses that argument too.
+      // Keep tab placement local: if Thunderbird refuses the adjacent
+      // index, retry without it.
       var attempt = indexed
         ? create(indexed).catch(function () { return create(plain); })
         : create(plain);
@@ -92,18 +90,21 @@
   // Open an abuse/report form with the drafted case data stashed first.
   // popup.js's host bridge writes the pendingReport record and only then
   // creates the tab, so reportfill.js in the new tab always finds it.
-  function saReportForm(url, lane) {
+  // `extra` carries optional per-lane fill data (currently GoDaddy).
+  function saReportForm(url, lane, extra) {
     var h = saHost();
-    if (h && h.openReportForm) { h.openReportForm(url, lane); return; }
+    if (h && h.openReportForm) { h.openReportForm(url, lane, extra); return; }
     saOpenTab(url);
   }
 
   // Open a native Thunderbird compose window pre-filled with a drafted
-  // complaint (no mail.google.com compose URL).
+  // complaint (never a webmail compose URL).
   function saCompose(complaint) {
     var h = saHost();
     if (h && h.composeComplaint) { h.composeComplaint(complaint); return; }
-    saOpenTab("mailto:" + encodeURIComponent((complaint || {}).to || "") +
+    var to = encodeURIComponent((complaint || {}).to || "")
+      .replace(/%40/gi, "@");
+    saOpenTab("mailto:" + to +
       "?subject=" + encodeURIComponent((complaint || {}).subject || "") +
       "&body=" + encodeURIComponent((complaint || {}).body || ""));
   }
@@ -167,6 +168,9 @@
         "email address \u2014 those are yours to fill in, and " +
         "Spam Avenger never prepares them. The steps below " +
         "cover the form's evidence fields, one box at a time. " +
+        "Ignore the Sign in button, you don't need a Google " +
+        "account to file this. Google will email you a link " +
+        "to verify your address instead. " +
         "Google may offer details from your earlier reports " +
         "on the left side of this form. That's Google " +
         "remembering your past cases, not Spam Avenger " +
@@ -266,7 +270,12 @@
             "frame: the site is hosted by AWS and was " +
             "advertised in spam. The form caps this box " +
             "at 10,000 characters; the text below fits.",
-          copy: "linkComment" } ] },
+          copy: "linkComment" } ],
+      // v1.0.74: AWS's own form names an email fallback for people
+      // who can't use it. This desk reads email, so the kit offers
+      // the same complaint by email as an additional door; the
+      // form lane above is unchanged.
+      emailTo: "trustandsafety@support.aws.com" },
     azure: { label: "Microsoft Azure",
       // The MSRC URL carries its picks with it —
       // ThreatType=IpAddress + IncidentType=Spam pre-picked
@@ -403,13 +412,12 @@
     while (el.firstChild) el.removeChild(el.firstChild);
   }
 
-  // Thunderbird has no Gmail-style account index in a URL. The compose
-  // lanes now use browser.compose.beginNew through the host bridge, so
-  // this is kept only as a harmless compatibility value.
+  // Thunderbird compose lanes use browser.compose.beginNew through the
+  // host bridge, so this account index is only a compatibility value.
   function accountIndex() { return "0"; }
 
-  // The signed-in account's identity now comes from browser.accounts.list()
-  // (resolved in popup.js) instead of Gmail's account-control aria-label.
+  // The signed-in account's identity comes from browser.accounts.list()
+  // (resolved in popup.js), not from any page control.
   function signedInAccountEmail() {
     var h = saHost();
     return (h && h.accountEmail && h.accountEmail()) || "";
@@ -426,7 +434,7 @@
 
   // The message context populated by popup.js from Thunderbird's APIs.
   // This is the single source for the message id, sender/recipient
-  // metadata and body text that the old Gmail page scrapers supplied.
+  // metadata and body text supplied by Thunderbird's APIs.
   var saContext = {
     message: null,
     rawSource: "",
@@ -471,8 +479,7 @@
   }
 
   // Signals for the own-forward verdict, derived from Thunderbird's
-  // decoded metadata and the analysed raw message instead of Gmail's
-  // DOM (.gD / .go / .g2 / .a3s nodes).
+  // decoded metadata and the analysed raw message, never a page DOM.
   function pageMessageSignals() {
     var meta = saContext.metadata || {};
     var a = saContext.analysis || {};
@@ -506,7 +513,7 @@
   // v1.0.66: per-message action history (Michael's ask, 2026-10-31).
   // When the user LAUNCHES a lane for a message — opens the FTC or
   // Safe Browsing form, opens the complaint compose, gets the
-  // forward addressed, opens Gmail's own report dialog — the panel
+  // forward addressed, opens the Google Safe Browsing form — the panel
   // remembers it, keyed by the message, so coming back to the same
   // email shows "✓ Launched <when>" instead of inviting a duplicate
   // run. The store holds ONLY message keys, lane names, and
@@ -522,8 +529,8 @@
     "website", "registrar", "linkhost"];
 
   // The record key for a message: the analysis Message-ID (the
-  // header, from lib/analyze.js) when there is one, else the Gmail
-  // DOM legacy message id. Null when neither exists — history is
+  // header, from lib/analyze.js) when there is one, else the legacy
+  // message id from the host bridge. Null when neither exists — history is
   // simply skipped for such a message.
   function saHistoryKey(analysis, legacyId) {
     var mid = (analysis && analysis.messageId)
@@ -720,7 +727,7 @@
 
   // The message key for the message the panel is currently
   // showing, captured at render time (renderResult). Top-level
-  // lane machinery (gmailForwardPhish) has no analysis object, so
+  // lane machinery (forwardPhishingReport) has no analysis object, so
   // it records against this; the DOM legacy id is the fallback
   // when no render captured a key.
   var sfCurrentMsgKey = null;
@@ -1083,19 +1090,15 @@
   }
 
   /* ---------------- Thunderbird-native report actions ----------------
-   * The Gmail three-dot-menu driver, the shield-button injector and the
-   * Gmail compose-addressing machine are gone. In Thunderbird the same
-   * lanes either open a report site in a real tab (the host bridge
+   * Report lanes either open a report site in a real tab (the host bridge
    * stashes the drafted complaint first) or open a native compose window
-   * with browser.compose.beginNew. The function names below are kept so
-   * the unchanged lane renderers can still call them.
+   * with browser.compose.beginNew. No page menu or webmail DOM is driven.
    */
 
-  // The Google lane used to drive Gmail's own "Report phishing" menu.
-  // In Thunderbird there is no Gmail page to drive, so it opens the
-  // report form in a tab with the case data already stashed for
-  // reportfill.js. Returning { ok: true } keeps the caller's UI flow.
-  function gmailReportPhishing() {
+  // The Google lane opens the Safe Browsing report form in a tab with the
+  // case data already stashed for reportfill.js. Returning { ok: true }
+  // keeps the caller's UI flow.
+  function googleReportPhishing() {
     try {
       var h = saHost();
       var url = "https://safebrowsing.google.com/safebrowsing/report_phish/";
@@ -1107,19 +1110,13 @@
     }
   }
 
-  function markAlreadyReported() {
-    // No Gmail banner exists in Thunderbird. The action-history store
-    // still records the launch through recordLaunched("google").
-    try { recordLaunched("google"); } catch (e) {}
-  }
-
   var SF_FWD_TO = ["reportphishing@apwg.org", "contact@cisa.dhs.gov"];
 
   // Forward the displayed message to the phishing-report desks using
   // Thunderbird's native compose window, with the raw source attached as
   // the body evidence. Nothing is sent automatically — the user reviews
   // and presses Send themselves.
-  function gmailForwardPhish() {
+  function forwardPhishingReport() {
     var a = sfCurrentAnalysis;
     var meta = saContext.metadata || {};
     var subject = "Phish report: " + (meta.subject || (a && a.subject) || "");
@@ -1141,8 +1138,9 @@
         subject: subject, body: body });
     } else if (window.SpamAvengerHost &&
                window.SpamAvengerHost.openExternal) {
-      window.SpamAvengerHost.openExternal("mailto:" +
-        encodeURIComponent(SF_FWD_TO.join(", ")) +
+      var fwdTo = encodeURIComponent(SF_FWD_TO.join(", "))
+        .replace(/%40/gi, "@").replace(/%2C/gi, ",");
+      window.SpamAvengerHost.openExternal("mailto:" + fwdTo +
         "?subject=" + encodeURIComponent(subject) +
         "&body=" + encodeURIComponent(body));
     }
@@ -1556,7 +1554,7 @@
       if (blockedGroupLive) renderBlockedGroup();
     }
     var acc = makeAccordion(stack);
-    // The Gmail-native report button is built inside the
+    // The Google report button is built inside the
     // big-provider branch below, but its section sits fifth in
     // the stack (after Forward), so the branch hands the button
     // up through this variable.
@@ -1578,7 +1576,7 @@
     // send-as hint (queued-send-as-hint.md, Michael's call
     // Nov 8 2026). When the address this spam was sent to
     // differs from the signed-in account's own address,
-    // every lane that opens a Gmail compose carries one
+    // every lane that opens a Thunderbird compose carries one
     // small line naming the address to send as — a fresh
     // compose defaults to the account's default identity,
     // and a complaint should leave from the address that
@@ -1654,7 +1652,7 @@
     // v1.0.66-test4: the PID lane IS in this registry, but its
     // registered target — the blue section toggle — carries
     // only a DISPLAY-ONLY MIRROR of the badge that lives on the
-    // green Open-in-Gmail button inside the section. History:
+    // green Open-in-Thunderbird button inside the section. History:
     // test3 (Michael's call) took the badge off the toggle
     // entirely, leaving it on the green button alone; test4
     // (his follow-up call, same day) restores it on the toggle
@@ -1736,7 +1734,7 @@
       // just hands the desk its deflection excuse ("use our
       // form"), so those panels get the FORM KIT instead: the
       // prepared evidence block plus one button that copies the
-      // evidence and opens the form. No email text, no Open-in-Gmail, no hint chip —
+      // evidence and opens the form. No email text, no Open-in-Thunderbird, no hint chip —
       // the section IS the guidance. Detection is unchanged:
       // the lib's a.hyperscaler flag, and the v1.0.27 OVH match
       // on the abuse contact/org. The hyperscaler check runs
@@ -1818,7 +1816,7 @@
         // evidence to the clipboard, then opens the form, so the
         // user's only job on the form is Ctrl+V. (The Copy button
         // cut from the email lane stays cut: there, Open in
-        // Gmail does the work. Here the lane IS copy-and-paste,
+        // The native compose does the work. Here the lane IS copy-and-paste,
         // so the copy earns its place — folded into this button.)
         // v1.0.66-test5: the button's label lives in its OWN
         // span (.sf-btn-label) and the badge rides as a SIBLING
@@ -1950,6 +1948,67 @@
           });
           kw.appendChild(fwrap);
         }
+        // v1.0.74: the one form lane whose desk also reads email gets
+        // a second door. The same complaint is retargeted to the
+        // address named in the hint, opened in Thunderbird's native
+        // compose with the usual paste-mode fallback and status.
+        if (formLane.emailTo) {
+          var awsMail = { to: formLane.emailTo,
+            subject: c.subject, body: c.body };
+          kw.appendChild(h("b", null,
+            "Or email it instead \u2014 AWS Trust & Safety"));
+          kw.appendChild(h("p", { "class": "sf-note" },
+            "AWS also takes this report by email at " +
+            formLane.emailTo + " \u2014 the fallback its own " +
+            "form names for people who can't use the form. " +
+            "The complaint below is the same report, " +
+            "addressed to that desk; the button opens it " +
+            "in Thunderbird, ready to send. The form above " +
+            "stays available either way."));
+          var emTa = h("textarea", { id: "sf-aws-email-text" });
+          emTa.readOnly = true;
+          emTa.value = "To: " + awsMail.to + "\nSubject: " +
+            awsMail.subject + "\n\n" + awsMail.body;
+          kw.appendChild(emTa);
+          var emBtnLabel = h("span",
+            { "class": "sf-btn-label" },
+            "Open in Thunderbird \u2014 just click Send");
+          var emBtn = h("button",
+            { id: "sf-aws-email-compose",
+              "class": "sf-btn-green", "type": "button" }, emBtnLabel);
+          badgeTargets.complaint.els.push(emBtn);
+          showGreen = true; // Open in Thunderbird (the email door)
+          var emSendAs = sendAsHintEl();
+          if (emSendAs) kw.appendChild(emSendAs);
+          var emPaste = pasteWarnEl(awsMail);
+          if (emPaste) kw.appendChild(emPaste);
+          kw.appendChild(
+            h("div", { "class": "sf-actions" }, emBtn));
+          emBtn.addEventListener("click", function () {
+            var plan = window.SpamAvenger.fitGivenComplaint(
+              accountIndex(), awsMail);
+            if (!plan) return;
+            if (plan.mode === "paste") {
+              if (navigator.clipboard) {
+                navigator.clipboard.writeText(
+                  plan.complaint.body).catch(function () {});
+              }
+              var origLabel = emBtnLabel.textContent;
+              emBtnLabel.textContent =
+                "Copied! Paste into the email (Ctrl+V), then Send";
+              setTimeout(function () {
+                emBtnLabel.textContent = origLabel;
+              }, 6000);
+            }
+            saCompose(plan.complaint);
+            recordLaunched("complaint");
+            var now = Date.now();
+            if (complaintStatusEl) {
+              complaintStatusEl.textContent = saOpenedText(now);
+            }
+            applyLaunchedBadge("complaint", now);
+          });
+        }
         // v1.0.66: launched-status line for the complaint lane.
         complaintStatusEl = h("p", { "class": "sf-fine sf-status",
           "id": "sf-complaint-status" }, "");
@@ -1973,7 +2032,7 @@
       // reports the sender's ACCOUNT, because the IP is
       // Microsoft's shared pool and a host complaint against
       // it would hit the wrong target. The note says so; the
-      // section, textarea, and Open-in-Gmail flow are the
+      // section, textarea, and Open-in-Thunderbird flow are the
       // ordinary complaint lane's, unchanged.
       if (a.msAccountReport) {
         cw.appendChild(h("p", { "class": "sf-note" },
@@ -1991,7 +2050,7 @@
       // complaint" button is gone — real users never used it,
       // and anyone technical enough to want the raw text can
       // copy it straight from the textarea above. "Open in
-      // Gmail" is the one send path.
+      // Thunderbird" is the one send path.
       // v1.0.66-test5: the label lives in its OWN span
       // (.sf-btn-label), the badge rides as a SIBLING span —
       // the paste-mode confirmation below rewrites the label,
@@ -2020,7 +2079,7 @@
       compSec.panel.appendChild(cw);
       compBtn.addEventListener("click", function () {
         // v1.0.58: a complaint carrying full headers can exceed
-        // Gmail's compose-link length limit and die on a bare
+        // a web compose-link length limit and die on a bare
         // "Error 400". fitForCompose shrinks the complaint in steps
         // until the link fits; if nothing fits, it hands back a
         // short compose and we copy the FULL complaint so the user
@@ -2084,23 +2143,16 @@
         (a.providerAdvice ||
         ("This came from a big mailbox provider\u2019s own servers \u2014 " +
          "no complaint generated (it would hit the wrong target)."))));
-      if (a.gmailAutoReport) {
+      if (a.googleReportAvailable) {
         var rb = h("button", { id: "sf-report-phish",
           "class": "sf-btn-green" }, "Report phishing to Google");
         showGreen = true;
         rb.addEventListener("click", function () {
-          // Already-reported messages show a Gmail banner ("You reported
-          // this message as phishing") instead of the report dialog.
-          if ((document.body.textContent || "").indexOf(
-                "reported this message as phishing") !== -1) {
-            markAlreadyReported();
-            return;
-          }
-          var r = gmailReportPhishing();
+          var r = googleReportPhishing();
           rb.disabled = true;
           if (r.ok) {
-            // v1.0.66: Gmail's report dialog is on its way — the
-            // Google lane was launched.
+            // The Safe Browsing form is on its way — the Google lane
+            // was launched.
             recordLaunched("google");
             if (googleStatusEl) {
               googleStatusEl.textContent = saLaunchedText(Date.now());
@@ -2109,15 +2161,14 @@
             // in-session (this inner button is the trigger).
             applyLaunchedBadge("google", Date.now());
             rb.textContent = "Opening Google Safe Browsing\u2026";
-            // Re-arm: if the user cancels Gmail's dialog, the button
-            // comes back instead of staying dead until a page refresh.
+            // Re-arm so a cancelled form still leaves a usable button.
             setTimeout(function () {
               rb.disabled = false;
               rb.textContent = "Report phishing to Google";
             }, 8000);
           } else {
             rb.textContent = "Couldn't open it (" + String(r.dbg).slice(0, 140) +
-              ") \u2014 use the three-dot menu manually";
+              ") \u2014 open the Google Safe Browsing page manually";
           }
         });
         reportPhishBtn = rb;
@@ -2246,7 +2297,7 @@
           stack.insertBefore(sec.panel, pidToggle);
         }
       }
-      // Shared Open-in-Gmail wiring for the two new email
+      // Shared Open-in-Thunderbird wiring for the two new email
       // complaints: the mail lane's flow (fit, paste fallback
       // with the full text copied, label swap) against the
       // lane's own complaint via fitGivenComplaint.
@@ -2713,6 +2764,10 @@
               ncRegParts.join(", ")));
           }
         }
+        addBlockedNote(h("p", { "class": "sf-warn" },
+          h("b", null, "Registrar report:"), " " +
+          "No registrar name or abuse contact was published for " +
+          "this domain, so no registrar report is available."));
       }
       if (!regNoContact && !a.spoofDomainSuppressed && ri && (ri.registrar ||
                  ri.registered || ri.registrarAbuse ||
@@ -2769,13 +2824,14 @@
           // email desk is retired, so the fact rows above are
           // all that remains of the email presentation. The
           // form open is the lane's launched action, badged
-          // like every form kit. v1.0.73: TWO kits share this
-          // render — July Name's (the original) and Wanshang
-          // Technology's (queued-wanshang-form-only-
-          // registrar.md) — branched on the lane's `kit`: the
-          // note, the field guide, the evidence heading and
-          // the button label are each kit's own; the box, the
-          // link line and the button machinery are shared.
+          // like every form kit. July Name and Wanshang keep
+          // their own walked notes, guides, evidence headings
+          // and button labels; GoDaddy has a walked guide and
+          // its own stash-then-open launch, and Newfold,
+          // BrandFocus and eNom share a generic heading/button
+          // plus provisional guides — all branched on the
+          // lane's `kit`. The evidence box, link line and
+          // badge machinery stay shared.
           var regKit = regFormLane.kit || "julyname";
           if (regKit === "wanshang") {
             rw.appendChild(h("p", { "class": "sf-note" },
@@ -2786,7 +2842,7 @@
               "Wanshang abuse form. On the form, paste into " +
               "the description field \u2014 Ctrl+V, or right-click " +
               "and choose Paste \u2014 then submit the form."));
-          } else {
+          } else if (regKit === "julyname") {
             rw.appendChild(h("p", { "class": "sf-note" },
               "This registrar doesn't take abuse reports by " +
               "email \u2014 reports go through its own form. Your " +
@@ -2795,6 +2851,29 @@
               "July Name abuse form. On the form, paste into " +
               "the details field \u2014 Ctrl+V, or right-click " +
               "and choose Paste \u2014 then submit the form."));
+          } else if (regKit === "godaddy") {
+            rw.appendChild(h("p", { "class": "sf-note" },
+              "This registrar doesn't take abuse reports by " +
+              "email \u2014 reports go through its own form. " +
+              "The button below opens that form and Spam " +
+              "Avenger fills in the evidence boxes it can: " +
+              "the brand being impersonated, the message's " +
+              "links, and the description. Your email address " +
+              "stays yours to fill in. " +
+              "You review the filled form and submit it " +
+              "yourself \u2014 nothing is ever sent for you. " +
+              "The boxes below stay here in case you'd " +
+              "rather paste everything in by hand."));
+          } else {
+            rw.appendChild(h("p", { "class": "sf-note" },
+              "This registrar doesn't take abuse reports by " +
+              "email \u2014 reports go through its own form. Your " +
+              "report details are in the box below. The button " +
+              "copies them to your clipboard and opens the " +
+              regFormLane.label + " abuse form. On the form, " +
+              "paste into the description field \u2014 Ctrl+V, or " +
+              "right-click and choose Paste \u2014 then submit " +
+              "the form."));
           }
           // Public 1.0.72 release (internal build .73): the
           // field guide to the registrar's own form, REWRITTEN
@@ -2858,7 +2937,7 @@
               "confirmation email follows, and the site's " +
               "Track Complaint page shows the report's " +
               "progress under that number."));
-          } else {
+          } else if (regKit === "julyname") {
           rw.appendChild(h("p", { "class": "sf-note" },
             h("b", null, "Walking their form:"), h("br"),
             "Heads-up: the form is in Chinese. To read it " +
@@ -2921,13 +3000,106 @@
             "report number it shows \u2014 it starts with JY. " +
             "A notification email follows, and you can " +
             "check the report's progress with that number."));
+          } else if (regKit === "godaddy") {
+            rw.appendChild(h("p", { "class": "sf-note" },
+              h("b", null, "Walking their form:"), h("br"),
+              "What the email desk does: nothing \u2014 " +
+              "GoDaddy's own auto-reply says its abuse " +
+              "mailbox is not monitored, and that a " +
+              "report must go through its form. Emailing " +
+              "it again changes nothing.", h("br"),
+              "The button below opens the phishing report " +
+              "itself \u2014 the category page is skipped " +
+              "entirely, so the first thing you see is " +
+              "the form.", h("br"),
+              "When the form opens, Spam Avenger fills " +
+              "in the boxes it can, and the guide pane " +
+              "in the corner of the form page says what " +
+              "it filled and what it left, and why. " +
+              "Check those lines before you submit; if " +
+              "a box sits empty, its copy is in the " +
+              "steps under the button. The \u201CYour " +
+              "Email Address\u201D box stays yours to fill " +
+              "in \u2014 Spam Avenger never prepares " +
+              "reporter identity fields.", h("br"),
+              "Reporting in bulk? GoDaddy also takes " +
+              "abuse reports through its developer API " +
+              "(the abuse endpoint under " +
+              "developer.godaddy.com) \u2014 a lane for " +
+              "tooling, not for a single report like " +
+              "this one."));
+          } else {
+            // v1.0.74: the still-unwalked desks' guides are
+            // PROVISIONAL. Each desk was proven form-only by
+            // the reply to a mailed complaint; the exact
+            // field order is not yet known.
+            var regGuideLines = [];
+            if (regKit === "newfold") {
+              regGuideLines.push(
+                "What the email desk does: it answers with " +
+                "an autoresponder \u2014 do not reply \u2014 that " +
+                "sends every abuse report (phishing, " +
+                "malware, and spam used to deliver them) to " +
+                "this form. An emailed complaint goes no " +
+                "further.");
+              regGuideLines.push(
+                "Newfold Digital is the company behind " +
+                "Web.com and Network Solutions, so this one " +
+                "form covers all three brands' domains.");
+            } else if (regKit === "brandfocus") {
+              regGuideLines.push(
+                "What the email desk does: its auto-reply " +
+                "(in Chinese and English) says the mailbox " +
+                "will no longer accept domain name abuse " +
+                "complaints \u2014 every report goes through " +
+                "its online reporting platform instead.");
+              regGuideLines.push(
+                "The platform is the same outsourced " +
+                "abuse-report service Wanshang uses, under " +
+                "this registrar's own subdomain \u2014 expect " +
+                "the same shape there, including an emailed " +
+                "verification code before the form lets " +
+                "you file.");
+            } else if (regKit === "enom") {
+              regGuideLines.push(
+                "What the email desk does: it acknowledges " +
+                "the email, but nothing is acted on there " +
+                "\u2014 the reply routes abuse issues to this " +
+                "form, where the Compliance team picks " +
+                "them up (\u201ca member of our team will " +
+                "reach out\u201d, in their words).");
+              regGuideLines.push(
+                "eNom is a Tucows registrar; the form is " +
+                "its Abuse Policy page \u2014 fill out all " +
+                "the required fields, in their words, and " +
+                "give as much detail as possible: the text " +
+                "the button copies is that detail.");
+            }
+            regGuideLines.push(
+              "This guide is provisional \u2014 this form " +
+              "hasn't been walked end-to-end yet. If a " +
+              "field doesn't match these notes, trust the " +
+              "form in front of you: the text the button " +
+              "copies is the report itself, and it goes " +
+              "into whichever field asks what happened.");
+            var regGuide = h("p", { "class": "sf-note" },
+              h("b", null, "Walking their form:"));
+            regGuideLines.forEach(function (ln) {
+              regGuide.appendChild(h("br"));
+              regGuide.appendChild(
+                document.createTextNode(ln));
+            });
+            rw.appendChild(regGuide);
           }
           rw.appendChild(h("b", null,
             regKit === "wanshang"
               ? "Form evidence \u2014 paste into the Wanshang " +
                 "abuse form"
-              : "Form evidence \u2014 paste into the July Name " +
-                "abuse form"));
+              : regKit === "julyname"
+              ? "Form evidence \u2014 paste into the July Name " +
+                "abuse form"
+              : "Form evidence \u2014 paste into the " +
+                regFormLane.label + " abuse form"));
           var rEta = h("textarea",
             { id: "sf-registrar-evidence" });
           rEta.readOnly = true;
@@ -2944,17 +3116,50 @@
             "Abuse form: ",
             h("a", { href: regFormLane.url, target: "_blank",
               rel: "noopener" }, regFormLane.linkText)));
+          // v1.0.78: GoDaddy's plain web form gets the stash-then-open
+          // treatment. Its payload carries the evidence slices the
+          // filler can place; reporter identity is never included.
+          var gdStatus = regKit === "godaddy"
+            ? mkStashStatus("sf-godaddy-status") : null;
+          var gdPayload = null;
+          if (regKit === "godaddy") {
+            var gdDom = "";
+            try {
+              gdDom = window.SpamAvenger.registrableDomain(
+                  a.senderDomain || "") ||
+                ((window.SpamAvenger.senderEmail(a.from)
+                  .match(/@([\w.-]+)/) || [])[1] || "");
+            } catch (e) {}
+            gdPayload = { godaddy: {
+              brand: window.SpamAvenger
+                .buildFormFieldEvidence(a, "brand"),
+              domain: gdDom,
+              description: window.SpamAvenger
+                .buildFormFieldEvidence(a,
+                  "registrarDescription")
+            } };
+          }
           var rFormBtnLabel = h("span",
             { "class": "sf-btn-label" },
-            regKit === "wanshang"
+            regKit === "godaddy"
+              ? "Report to GoDaddy"
+              : regKit === "wanshang"
               ? "Open the Wanshang abuse form"
-              : "Open the July Name abuse form");
+              : regKit === "julyname"
+              ? "Open the July Name abuse form"
+              : "Open the " + regFormLane.label +
+                " abuse form");
           var rFormBtn = h("button",
             { id: "sf-open-registrar-form",
               "class": "sf-btn-blue", "type": "button" },
             rFormBtnLabel);
           badgeTargets.registrar.els.push(rFormBtn);
           rFormBtn.addEventListener("click", function () {
+            if (regKit === "godaddy") {
+              stashThenOpen(regFormLane.url, gdStatus.set,
+                "registrar", gdPayload)();
+              return;
+            }
             var copied = false;
             try {
               rEta.focus();
@@ -2968,9 +3173,9 @@
             }
             var origLabel = rFormBtnLabel.textContent;
             rFormBtnLabel.textContent = copied
-              ? (regKit === "wanshang"
-                ? "Copied! The form is open \u2014 paste into its description field (Ctrl+V or right-click \u2192 Paste)"
-                : "Copied! The form is open \u2014 paste into its details field (Ctrl+V or right-click \u2192 Paste)")
+              ? (regKit === "julyname"
+                ? "Copied! The form is open \u2014 paste into its details field (Ctrl+V or right-click \u2192 Paste)"
+                : "Copied! The form is open \u2014 paste into its description field (Ctrl+V or right-click \u2192 Paste)")
               : "The form is open \u2014 copy the box text above and paste it in";
             setTimeout(function () {
               rFormBtnLabel.textContent = origLabel;
@@ -2981,6 +3186,70 @@
           });
           rw.appendChild(
             h("div", { "class": "sf-actions" }, rFormBtn));
+          if (gdStatus) rw.appendChild(gdStatus.el);
+          // v1.0.77: per-field steps for a registrar lane that
+          // declares them (GoDaddy today). Same shape as the
+          // hyperscaler steps: copy-only buttons, no form open
+          // and no launched record; steps whose slice cannot be
+          // built are skipped, leaving identity boxes to the user.
+          if (regFormLane.fields && regFormLane.fields.length) {
+            var gwrap = h("div", { "class": "sf-form-fields" });
+            gwrap.appendChild(h("b", null,
+              "Filling in the " + regFormLane.label +
+              " form, field by field"));
+            if (regFormLane.fieldsIntro) {
+              gwrap.appendChild(h("p", { "class": "sf-note" },
+                regFormLane.fieldsIntro));
+            }
+            regFormLane.fields.forEach(function (gfld) {
+              var gTxt = gfld.copy
+                ? window.SpamAvenger.buildFormFieldEvidence(a, gfld.copy)
+                : null;
+              if (gfld.copy && !gTxt) return; // no slice, no step
+              var gBlock = h("div", { "class": "sf-form-field" });
+              gBlock.appendChild(h("b", null,
+                "For the form\u2019s \u201C" + gfld.box +
+                "\u201D field"));
+              if (gfld.help) {
+                gBlock.appendChild(h("p", { "class": "sf-fine" },
+                  gfld.help));
+              }
+              if (gfld.copy) {
+                var gTa = h("textarea", {});
+                gTa.readOnly = true;
+                gTa.value = gTxt;
+                gBlock.appendChild(gTa);
+                var gBtn = h("button", { "class": "sf-btn-blue",
+                  "type": "button" },
+                  "Copy for the " + gfld.box + " field");
+                gBtn.addEventListener("click", function () {
+                  var copied = false;
+                  try {
+                    gTa.focus();
+                    gTa.select();
+                    copied = document.execCommand("copy");
+                  } catch (e) {}
+                  if (!copied && navigator.clipboard) {
+                    navigator.clipboard.writeText(gTa.value)
+                      .catch(function () {});
+                    copied = true; // best-effort; text stays selected
+                  }
+                  var origLabel = gBtn.textContent;
+                  gBtn.textContent = copied
+                    ? "Copied! Paste it into the form\u2019s " +
+                      gfld.box + " field (Ctrl+V or right-click " +
+                      "\u2192 Paste)"
+                    : "Select the box above and copy it (Ctrl+C)";
+                  setTimeout(function () {
+                    gBtn.textContent = origLabel;
+                  }, 6000);
+                });
+                gBlock.appendChild(gBtn);
+              }
+              gwrap.appendChild(gBlock);
+            });
+            rw.appendChild(gwrap);
+          }
         }
         if (!regFormLane && ri.registrarAbuse) {
           // Public 1.0.72 release (internal build .73): the
@@ -3424,19 +3693,32 @@
     // upgrades the bucket), and again after gating settles
     // (finalPass=true — Safe Browsing removal + PID promotion
     // land here).
+    var fwdBlockedNoteAdded = false;
+    var sbBlockedNoteAdded = false;
     function applyClassification(finalPass) {
       var SA = window.SpamAvenger;
       if (!SA || !SA.classifyBucket) return;
       var bucket = SA.classifyBucket(a, a.laneGate || {});
       a.bucket = bucket;
+      var showFwd = bucket === "fraud";
       if (fwdRow && fwdRow.toggle) {
-        var showFwd = bucket === "fraud";
         fwdRow.toggle.style.display = showFwd ? "" : "none";
         if (fwdStatus && fwdStatus.el) {
           fwdStatus.el.style.display = showFwd ? "" : "none";
         }
       }
       if (!finalPass) return;
+      if (!showFwd && !fwdBlockedNoteAdded) {
+        fwdBlockedNoteAdded = true;
+        // Remove the row itself, not just hide it: a blocked lane
+        // must never leave an actionable button in the panel.
+        if (fwdRow && fwdRow.toggle) fwdRow.toggle.remove();
+        if (fwdStatus && fwdStatus.el) fwdStatus.el.remove();
+        addBlockedNote(h("p", { "class": "sf-warn" },
+          h("b", null, "Forward phishing report:"), " " +
+          "This message isn't classified as fraud, so the " +
+          "APWG + CISA forward isn't available."));
+      }
       if (SA.sbLaneVisible &&
           !SA.sbLaneVisible(a, a.laneGate || {})) {
         if (sbRow && sbRow.toggle) sbRow.toggle.remove();
@@ -3452,6 +3734,13 @@
         // the note stands on the contact fact alone.
         stack.querySelectorAll(".sf-abuse-sb-fallback")
           .forEach(function (el) { el.remove(); });
+        if (!sbBlockedNoteAdded) {
+          sbBlockedNoteAdded = true;
+          addBlockedNote(h("p", { "class": "sf-warn" },
+            h("b", null, "Google Safe Browsing:"), " " +
+            "This message has no live link for Google Safe " +
+            "Browsing to report, so that lane isn't available."));
+        }
       }
       if (bucket === "legit") {
         var pidToggle = stack.querySelector("#sf-sec-pid-toggle");
@@ -3557,14 +3846,14 @@
     // ignores it after 30 minutes), and the user still reviews and
     // submits every report themselves. If storage is unavailable the
     // page still opens — a blank form beats a dead button.
-    function stashThenOpen(url, setStashStatus, lane) {
+    function stashThenOpen(url, setStashStatus, lane, extra) {
       return function (ev) {
         if (ev && ev.preventDefault) ev.preventDefault();
         var opened = false;
         function open() {
           if (opened) return;
           opened = true;
-          saReportForm(url, lane);
+          saReportForm(url, lane, extra);
           // v1.0.66: the form tab actually opened — via the
           // storage-success path, the storage-unavailable
           // fallback, or the safety-net timer, this is the one
@@ -3614,6 +3903,9 @@
             subject: a.subject || "",
             ip: a.ip || "",
             server: a.host || "",
+            // v1.0.74: the message date rides the stash so the
+            // FTC filler can answer its encounter-date question.
+            date: a.date || "",
             // Public 1.0.72 release (internal build .73):
             // the sextortion flag + demanded wallet ride the
             // stash so reportfill can open the FTC narrative
@@ -3630,6 +3922,11 @@
             fromSpoofed: !!(window.SpamAvenger &&
               window.SpamAvenger.fromAddressSpoofed &&
               window.SpamAvenger.fromAddressSpoofed(a)),
+            // v1.0.78: per-lane fill data (GoDaddy's evidence
+            // slices). The host bridge receives the same extra
+            // and writes it into its own stash before opening
+            // the tab; other lanes carry null here.
+            godaddy: (extra && extra.godaddy) || null,
             savedAt: Date.now()
           } }, function () {
             // v1.0.31: the v1.0.30 callback never checked lastError,
@@ -3697,21 +3994,21 @@
     // that button is a live status surface (Opening\u2026 /
     // addressed / failure states), so the row's label span takes
     // over the job and the row keeps the button's established
-    // id, sf-fwd-phish, which gmailForwardPhish looks up.
+    // id, sf-fwd-phish, which forwardPhishingReport looks up.
     var fwdRow = acc.actionRow("sf-sec-fwd", "sf-btn-green",
       "Forward phish to APWG + CISA",
-      function () { gmailForwardPhish(); }, "sf-fwd-phish");
+      function () { forwardPhishingReport(); }, "sf-fwd-phish");
     badgeTargets.fwd = { el: fwdRow.toggle };
     // v1.0.66: Forward gets a status line under its row, exactly
     // like FTC / Safe Browsing. The row's own label is a live
-    // status surface owned by gmailForwardPhish (addressed /
+    // status surface owned by forwardPhishingReport (addressed /
     // failure states, 12s re-arm), so the persistent launched
     // note cannot live there — it would be eaten by the re-arm.
     var fwdStatus = mkStashStatus("sf-fwd-status");
     stack.appendChild(fwdStatus.el);
-    // The Gmail-native lane has no Outlook equivalent; it keeps
-    // its own section, fifth in the stack, and exists only in
-    // the big-provider case that builds the button.
+    // The Google report lane keeps its own section, fifth in the
+    // stack, and exists only in the big-provider case that builds
+    // the button.
     if (reportPhishBtn) {
       var googleSec = acc.section("sf-sec-google", "sf-btn-green",
         "Report phishing to Google");
@@ -3732,8 +4029,7 @@
     // disabled — re-running a lane stays possible.
     saLoadLaunched(saStorageLocal(), msgKey, function (rec) {
       // `rec` may be null — the presets below all no-op on a
-      // missing record, and the Gmail-banner check still runs:
-      // Gmail's own state outranks the store.
+      // missing record.
       function preset(el, lane) {
         if (!el) return;
         var t = saPresetText(el.textContent, rec, lane);
@@ -3769,21 +4065,6 @@
           }
         });
       }
-      // Gmail's true state: if the open message already carries
-      // the "You reported this message as phishing" banner, the
-      // Google lane is done whether or not our store knows it —
-      // say so, and remember it for next time.
-      if (googleStatusEl && (document.body.textContent || "").indexOf(
-            "reported this message as phishing") !== -1) {
-        googleStatusEl.textContent = "Already reported to Google \u2713";
-        recordLaunched("google");
-        // The badge title carries the already-reported wording;
-        // its text uses the stored launch time when there is
-        // one, else a bare check.
-        applyLaunchedBadge("google",
-          (rec && typeof rec.google === "number") ? rec.google : null,
-          true);
-      }
     });
     body.appendChild(h("p", { "class": "sf-fine" },
       "Nothing is sent automatically. You review and send the complaint yourself."));
@@ -3791,7 +4072,7 @@
     // v1.0.49: "Your data in their hands" — a formal data-deletion
     // demand to the company behind this email, generated by
     // lib/demand.js from the user's own stored details. The
-    // finished letter opens in the user's own Gmail compose —
+    // finished letter opens in the user's own Thunderbird compose —
     // they review and send it themselves; nothing is ever
     // auto-sent. If the user's details were never saved, the
     // section shows the shared mini-form (same storage keys as
@@ -4071,7 +4352,7 @@
           "Open in Thunderbird \u2014 just click Send");
         // Public 1.0.72 release (internal build .73): the
         // send-as hint rides this lane too — the demand
-        // letter opens in a Gmail compose like every other
+        // letter opens in a Thunderbird compose like every other
         // lane's send, and it should leave from the address
         // the company's mail was sent to (that is the
         // address whose data the letter demands back). The
@@ -4143,7 +4424,7 @@
             return;
           }
           if (!letter) refresh();
-          // Thunderbird's native compose window — no Gmail compose URL.
+          // Thunderbird's native compose window — no webmail compose URL.
           saCompose({ to: to, subject: letter.subject, body: letter.body });
           // v1.0.66-test3: the demand compose actually opened
           // (the empty-To early return above never reaches
@@ -4179,7 +4460,7 @@
   /* ------------------------------------------------------------------
    * Public panel API. popup.js loads this file as a plain script and
    * drives the render from Thunderbird's own message APIs. Nothing in
-   * this file boots itself or touches a mail.google.com page any more.
+   * this file boots itself or touches any webmail page.
    * ------------------------------------------------------------------ */
   window.SpamAvengerUI = {
     version: SF_VERSION,

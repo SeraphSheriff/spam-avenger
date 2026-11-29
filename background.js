@@ -1,35 +1,28 @@
-/* Spam Avenger for Thunderbird — background worker (v1.0.74).
+/* Spam Avenger for Gmail — background worker (v1.0.73).
  *
- * Three jobs:
+ * A thin network proxy for the panel, plus (v1.0.83) the
+ * Gmail-access toolbar badge. The proxy exists for one reason: the lane-gating checks need to fetch
+ * exists for one reason: the lane-gating checks need to fetch
+ * the SENDER's and the LINK's websites (arbitrary hosts a
+ * content script cannot read — page-origin CORS), read DNS
+ * answers, and enumerate subdomains via crt.sh. All decisions
+ * are made by lib/analyze.js in the panel; this file only
+ * fetches and hands back raw facts.
  *
- *  0. Inject reportfill.js into report-form tabs. Thunderbird's static
- *     manifest `content_scripts` do NOT reach ordinary web pages opened
- *     in a Thunderbird tab, so the FTC / Safe Browsing / Google Cloud
- *     guide banners would never appear without this dynamic injection.
- *
- * Two jobs, both network/API proxies for the popup:
- *
- *  1. The lane-gating checks need to fetch the SENDER's and the LINK's
- *     websites (arbitrary hosts a popup cannot read itself), read DNS
- *     answers, and enumerate subdomains via crt.sh. All decisions are
- *     made by lib/analyze.js in the popup; this file only fetches and
- *     hands back raw facts.
- *
- *  2. A message-display bridge: callers that prefer runtime messaging
- *     can ask for the currently viewed Thunderbird message and receive
- *     its raw RFC 822 source plus the decoded header metadata. The
- *     popup fetches directly when it can and uses this as a fallback.
- *
- * No DOM, no state worth keeping. Messages are accepted only in the
- * { sa: 1, kind: ... } shape, hostnames are validated before any fetch,
- * and every fetch is credential-free with a short timeout — a probe
- * must never hang the popup.
+ * It runs as a service worker in Chrome and as an event page
+ * in Firefox (the manifest carries both background keys and
+ * points them at this one file — hence: no importScripts, no
+ * DOM, no state worth keeping). Messages are accepted only in
+ * the { sa: 1, kind: ... } shape the content script sends,
+ * hostnames are validated before any fetch, and every fetch
+ * is credential-free with a short timeout — a probe must never
+ * hang the panel.
  */
 (function () {
   "use strict";
 
-  var api = (typeof browser !== "undefined" && browser.runtime)
-    ? browser : ((typeof chrome !== "undefined" && chrome.runtime) ? chrome : null);
+  var api = (typeof chrome !== "undefined" && chrome.runtime)
+    ? chrome : ((typeof browser !== "undefined") ? browser : null);
   if (!api || !api.runtime || !api.runtime.onMessage) return;
 
   var HOST_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
@@ -184,202 +177,151 @@
       });
   }
 
-  // The currently displayed Thunderbird message: raw source + the
-  // header metadata Thunderbird already decoded. This is the same data
-  // popup.js obtains directly; exposing it here lets any panel caller
-  // reach it through browser.runtime.sendMessage as well.
-  function displayedMessage() {
-    if (!api.tabs || !api.messageDisplay || !api.messages) {
-      return Promise.resolve(null);
-    }
-    return api.tabs.query({ active: true, currentWindow: true })
-      .then(function (tabs) {
-        if (!tabs || !tabs.length || tabs[0].id == null) return null;
-        if (api.messageDisplay.getDisplayedMessage) {
-          return Promise.resolve(
-            api.messageDisplay.getDisplayedMessage(tabs[0].id));
-        }
-        if (api.messageDisplay.getDisplayedMessages) {
-          return Promise.resolve(
-            api.messageDisplay.getDisplayedMessages(tabs[0].id))
-            .then(function (r) {
-              return Array.isArray(r) ? r[0]
-                : (r && r.messages ? r.messages[0] : null);
-            });
-        }
-        return null;
-      })
-      .then(function (message) {
-        if (!message || message.id == null) return null;
-        function addrs(list) {
-          return (list || []).map(function (p) { return p && p.email || ""; })
-            .filter(function (e) { return !!e; });
-        }
-        // Ask for the full IMAP source; retry without options on builds
-        // that do not support { download: true }.
-        var p = null;
-        try { p = api.messages.getRaw(message.id, { download: true }); }
-        catch (e) {}
-        if (!p || typeof p.then !== "function") {
-          try { p = api.messages.getRaw(message.id); } catch (e) { p = ""; }
-        }
-        return Promise.resolve(p).catch(function () {
-          try { return api.messages.getRaw(message.id); }
-          catch (e) { return ""; }
-        }).then(function (raw) {
-          var source = String(raw == null ? "" : raw);
-          // A cached IMAP slice can lack the Received chain, which is
-          // where the sending server/IP live. Restore it from getFull().
-          var head = source.split(/\r?\n\r?\n/)[0];
-          if (source && /(^|\r?\n)[ \t]*received[ \t]*:/i.test(head)) {
-            return source;
-          }
-          if (!api.messages.getFull) return source;
-          return Promise.resolve(api.messages.getFull(message.id))
-            .then(function (full) {
-              var lines = ((full && full.headers) || []).map(function (h) {
-                return String(h.name || "") + ": " +
-                  String(h.value || "").replace(/\r?\n/g, " ");
-              });
-              if (!lines.length) return source;
-              return source ? lines.join("\r\n") + "\r\n" + source
-                : lines.join("\r\n") + "\r\n\r\n";
-            }, function () { return source; });
-        }).then(function (source) {
-          return {
-            id: message.id,
-            rawSource: source,
-            metadata: {
-              author: String(message.author || ""),
-              subject: String(message.subject || ""),
-              date: message.date ? String(message.date) : "",
-              recipients: addrs(message.recipients),
-              cc: addrs(message.cc),
-              messageId: String(message.headerMessageId || "")
-            }
-          };
-        });
-      })
-      .catch(function () { return null; });
-  }
-
-  /* ---------- report-form filler: dynamic registration + injection ---------- */
-
-  // Thunderbird's manifest `content_scripts` never fire for regular
-  // web pages opened in a Thunderbird tab — those tabs are not mail
-  // documents, so the static matches are ignored. Dynamically register
-  // the filler as a real content script (the mechanism Thunderbird
-  // supports), and keep the per-tab executeScript below as a fallback
-  // for a page that was already open when the worker started.
-  // The `tabs` permission is REQUIRED: without it Tab.url and
-  // changeInfo.url are stripped out, so URL-based injection silently
-  // never fires.
-  var FILLER_ID = "spam-avenger-reportfill";
-  var FILLER_MATCHES = [
-    "https://safebrowsing.google.com/*",
-    "https://reportfraud.ftc.gov/*",
-    "https://support.google.com/*"
-  ];
-  var injectedUrls = {}; // tabId -> URL already handled for this load
-
-  // Register once per worker startup. A duplicate id (worker restarted
-  // without unregistering) is harmless — catch it and carry on.
-  if (api.scripting && api.scripting.registerContentScripts) {
+  // v1.0.83: the Gmail-access badge. Firefox MV3 can leave
+  // the manifest's host permissions ungranted after install,
+  // so the shield silently never paints (see lib/demand.js
+  // for the popup half of this fix). While access to the
+  // Gmail origin is ungranted, the toolbar action carries a
+  // "!" badge — a visible something's-wrong mark before the
+  // user clicks anything. Granted (Chrome, always) clears
+  // it, silently. Checked at install/startup and whenever
+  // permissions change; an API that can't answer leaves the
+  // badge alone.
+  var GMAIL_ACCESS = { origins: ["https://mail.google.com/*"] };
+  function applyGmailBadge(granted) {
+    if (typeof granted !== "boolean") return;
+    if (!api.action || !api.action.setBadgeText) return;
     try {
-      Promise.resolve(api.scripting.registerContentScripts([{
-        id: FILLER_ID,
-        matches: FILLER_MATCHES,
-        js: ["reportfill.js"],
-        runAt: "document_idle"
-      }])).catch(function () {});
+      api.action.setBadgeText({ text: granted ? "" : "!" });
+      if (!granted && api.action.setBadgeBackgroundColor) {
+        api.action.setBadgeBackgroundColor(
+          { color: "#c0392b" });
+      }
     } catch (e) {}
   }
+  function refreshGmailBadge() {
+    if (!api.permissions || !api.permissions.contains) return;
+    try {
+      var r = api.permissions.contains(GMAIL_ACCESS,
+        function (g) { applyGmailBadge(g); });
+      if (r && typeof r.then === "function") {
+        r.then(function (g) { applyGmailBadge(g); },
+               function () {});
+      }
+    } catch (e) {}
+  }
+  if (api.runtime.onInstalled) {
+    api.runtime.onInstalled.addListener(refreshGmailBadge);
+  }
+  if (api.runtime.onStartup) {
+    api.runtime.onStartup.addListener(refreshGmailBadge);
+  }
+  if (api.permissions) {
+    if (api.permissions.onAdded) {
+      api.permissions.onAdded.addListener(refreshGmailBadge);
+    }
+    if (api.permissions.onRemoved) {
+      api.permissions.onRemoved.addListener(refreshGmailBadge);
+    }
+  }
+  refreshGmailBadge();
 
-  function reportPageUrl(rawUrl) {
-    if (!rawUrl || /^(about|moz-extension|chrome-extension|data):/i.test(
-        rawUrl)) return false;
-    var u;
-    try { u = new URL(rawUrl); } catch (e) { return false; }
-    var host = (u.hostname || "").toLowerCase();
-    if (host === "safebrowsing.google.com" ||
-        host === "reportfraud.ftc.gov") return true;
-    return host === "support.google.com" &&
-      (u.pathname || "").indexOf("cloud_platform_report") !== -1;
-  }
-
-  function injectReportFill(tabId, url) {
-    if (tabId == null || !api.scripting ||
-        !api.scripting.executeScript) return;
-    if (injectedUrls[tabId] === url) return;
-    injectedUrls[tabId] = url;
-    // Probe first: on a host where the static content script did run,
-    // reportfill.js is already active (it sets this flag on entry).
-    // Injecting a second copy would stack banners and double-fill.
-    Promise.resolve(api.scripting.executeScript({
-      target: { tabId: tabId },
-      func: function () {
-        return !!window.__spamAvengerReportFillLoaded;
+  // v1.0.95: the redirect walk, for the panel's Payload
+  // domains section. On the user's click ONLY (the panel
+  // never asks on its own — following a spam link is a
+  // click, and a click is the user's call), fetch one of
+  // the message's URLs with redirect handling MANUAL, so
+  // every hop is recorded: the chain is the evidence that
+  // surfaces the domains hiding behind the message's
+  // links (the eyefix.fun case: the buy link's domain
+  // existed only as a redirect target). Nothing is
+  // rendered and no body is read — statuses and Location
+  // headers only, bodies cancelled unread. Credential-
+  // free, per-hop timeout, a small hop cap, loop-safe.
+  // Resolves { url, chain, finalUrl, status } or
+  // { url, chain, error } — never rejects.
+  var WALK_MAX_HOPS = 6;
+  var WALK_TIMEOUT_MS = 6000;
+  function walkRedirects(startUrl) {
+    var start = String(startUrl || "");
+    var parsed;
+    try { parsed = new URL(start); } catch (e) {
+      return Promise.resolve({ url: start, chain: [start],
+        error: "bad-url" });
+    }
+    if ((parsed.protocol !== "http:" &&
+         parsed.protocol !== "https:") ||
+        !HOST_RE.test(parsed.hostname || "")) {
+      return Promise.resolve({ url: start, chain: [start],
+        error: "bad-url" });
+    }
+    var chain = [start];
+    var current = start;
+    function hop() {
+      if (chain.length - 1 >= WALK_MAX_HOPS) {
+        return Promise.resolve({ url: start, chain: chain,
+          finalUrl: current, status: 0, truncated: true });
       }
-    })).then(function (results) {
-      var loaded = Array.isArray(results) && results.some(function (r) {
-        return !!(r && r.result);
-      });
-      if (loaded) return null;
-      return api.scripting.executeScript({
-        target: { tabId: tabId },
-        files: ["reportfill.js"]
-      });
-    }).catch(function () {
-      // A tab can close or navigate mid-injection. Drop the cache so a
-      // later event gets another chance, and never leak a rejection.
-      delete injectedUrls[tabId];
-    });
-  }
-
-  if (api.tabs && api.tabs.onUpdated) {
-    api.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
-      if (!tab) return;
-      // A reload creates a fresh document with a fresh filler marker;
-      // clear the per-tab cache so the fallback can run again.
-      if (changeInfo.status === "loading") {
-        delete injectedUrls[tabId];
-        return;
+      var ctl = (typeof AbortController !== "undefined")
+        ? new AbortController() : null;
+      var timer = setTimeout(function () {
+        if (ctl) { try { ctl.abort(); } catch (e) {} }
+      }, WALK_TIMEOUT_MS);
+      var p;
+      try {
+        p = fetch(current, {
+          credentials: "omit",
+          redirect: "manual",
+          signal: ctl ? ctl.signal : undefined,
+          headers: { "Accept": "text/html,application/xhtml+xml,*/*" }
+        });
+      } catch (e) {
+        clearTimeout(timer);
+        return Promise.resolve({ url: start, chain: chain,
+          finalUrl: current, error: "fetch-failed" });
       }
-      if (changeInfo.status !== "complete" && !changeInfo.url) return;
-      var url = changeInfo.url || tab.url || "";
-      if (!reportPageUrl(url)) {
-        delete injectedUrls[tabId];
-        return;
-      }
-      injectReportFill(tabId, url);
-    });
-  }
-  if (api.tabs && api.tabs.onCreated) {
-    api.tabs.onCreated.addListener(function (tab) {
-      if (tab && tab.url && reportPageUrl(tab.url)) {
-        injectReportFill(tab.id, tab.url);
-      }
-    });
-  }
-  // Tabs already showing a report form when the extension (re)loads.
-  if (api.tabs && api.tabs.query) {
-    Promise.resolve(api.tabs.query({})).then(function (tabs) {
-      (tabs || []).forEach(function (t) {
-        if (t && t.url && reportPageUrl(t.url)) {
-          injectReportFill(t.id, t.url);
+      return Promise.resolve(p).then(function (res) {
+        clearTimeout(timer);
+        if (res.body && res.body.cancel) {
+          try { res.body.cancel(); } catch (e) {}
         }
+        var loc = (res.headers && res.headers.get)
+          ? res.headers.get("location") : null;
+        if (res.status >= 300 && res.status < 400 && loc) {
+          var next;
+          try { next = new URL(loc, current).href; }
+          catch (e) {
+            return { url: start, chain: chain,
+              finalUrl: current, status: res.status };
+          }
+          if (!/^https?:\/\//i.test(next) ||
+              chain.indexOf(next) !== -1) {
+            return { url: start, chain: chain,
+              finalUrl: current, status: res.status };
+          }
+          chain.push(next);
+          current = next;
+          return hop();
+        }
+        return { url: start, chain: chain,
+          finalUrl: current, status: res.status };
+      }, function () {
+        clearTimeout(timer);
+        return { url: start, chain: chain,
+          finalUrl: current, error: "fetch-failed" };
       });
-    }).catch(function () {});
+    }
+    return hop();
   }
 
   api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg || msg.sa !== 1) return false;
-    if (msg.kind === "displayedMessage") {
-      displayedMessage().then(sendResponse);
-      return true;
-    }
     if (msg.kind === "probe") {
       probeSite(msg.host).then(sendResponse);
+      return true;
+    }
+    if (msg.kind === "walk") {
+      walkRedirects(msg.url).then(sendResponse);
       return true;
     }
     if (msg.kind === "doh") {
@@ -392,4 +334,89 @@
     }
     return false;
   });
+})();
+
+;(function () {
+  "use strict";
+  const api = typeof browser !== "undefined" ? browser : chrome;
+  async function getRawMessage(requestedId) {
+    let msgId = requestedId || null;
+    if (!msgId && api.mailTabs && api.mailTabs.getSelectedMessages) {
+      const page = await api.mailTabs.getSelectedMessages();
+      if (page && Array.isArray(page.messages) && page.messages.length > 0) msgId = page.messages[0].id;
+    }
+    if (!msgId && api.messageDisplay && api.messageDisplay.getDisplayedMessage) {
+      const displayed = await api.messageDisplay.getDisplayedMessage();
+      if (displayed && displayed.id) msgId = displayed.id;
+    }
+    if (!msgId) return { error: "Select an email in Thunderbird first, then click Spam Avenger." };
+    const raw = await api.messages.getRaw(msgId);
+    return { raw, messageId: msgId };
+  }
+  async function openThunderbirdCompose(msg) {
+    const details = {
+      to: Array.isArray(msg.to) ? msg.to : (msg.to ? [msg.to] : []),
+      cc: Array.isArray(msg.cc) ? msg.cc : (msg.cc ? [msg.cc] : []),
+      bcc: Array.isArray(msg.bcc) ? msg.bcc : (msg.bcc ? [msg.bcc] : []),
+      subject: msg.subject || "",
+      plainTextBody: msg.body || "",
+      isPlainText: true
+    };
+    if (msg.attachRawEml) {
+      const file = new File([msg.attachRawEml], msg.emlFilename || "phishing-evidence.eml", { type: "message/rfc822" });
+      details.attachments = [{ file, name: msg.emlFilename || "phishing-evidence.eml" }];
+    }
+    await api.compose.beginNew(details);
+    return { ok: true };
+  }
+  api.runtime.onMessage.addListener((msg) => {
+    if (!msg || typeof msg !== "object" || msg.sa === 1) return undefined;
+    if (msg.kind === "tb_get_raw") return getRawMessage(msg.messageId);
+    if (msg.kind === "tb_compose") return openThunderbirdCompose(msg);
+    if (msg.kind === "tb_open_url") return (async () => { if (msg.url) await api.tabs.create({ url: msg.url }); return { ok: true }; })();
+    if (msg.kind === "tb_open_tab") return (async () => {
+      const q = msg.messageId ? ("?tab=1&messageId=" + encodeURIComponent(String(msg.messageId))) : "?tab=1";
+      await api.tabs.create({ url: api.runtime.getURL("panel.html" + q) });
+      return { ok: true };
+    })();
+    return undefined;
+  });
+})();
+
+
+;(function () {
+  const api = typeof browser !== "undefined" ? browser : chrome;
+  async function openAvengerTab() {
+    let msgId = null;
+    try {
+      if (api.mailTabs && api.mailTabs.getSelectedMessages) {
+        const page = await api.mailTabs.getSelectedMessages();
+        if (page && Array.isArray(page.messages) && page.messages.length > 0) msgId = page.messages[0].id;
+      }
+      if (!msgId && api.messageDisplay && api.messageDisplay.getDisplayedMessage) {
+        const d = await api.messageDisplay.getDisplayedMessage();
+        if (d && d.id) msgId = d.id;
+      }
+    } catch (e) {}
+    const q = msgId ? ("?tab=1&messageId=" + encodeURIComponent(String(msgId))) : "?tab=1";
+    await api.tabs.create({ url: api.runtime.getURL("panel.html" + q) });
+  }
+  if (api.browserAction && api.browserAction.onClicked) {
+    api.browserAction.onClicked.addListener(openAvengerTab);
+  }
+  if (api.messageDisplayAction && api.messageDisplayAction.onClicked) {
+    api.messageDisplayAction.onClicked.addListener(openAvengerTab);
+  }
+  if (api.menus && api.menus.create) {
+    try {
+      api.menus.create({
+        id: "sa-open-tab",
+        title: "Open Spam Avenger in New Tab",
+        contexts: ["browser_action", "message_display_action"]
+      });
+      api.menus.onClicked.addListener((info) => {
+        if (info.menuItemId === "sa-open-tab") openAvengerTab();
+      });
+    } catch (e) {}
+  }
 })();

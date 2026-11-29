@@ -1,7 +1,7 @@
 /* Spam Avenger for Thunderbird — message-display popup orchestrator.
  *
- * This replaces the old Gmail content script as the entry point. There is
- * no mail.google.com DOM to scrape: Thunderbird hands us the message that
+ * This is the Thunderbird-native entry point. There is no webmail DOM to
+ * scrape: Thunderbird hands us the message that
  * is currently on screen through its own WebExtension APIs, and we feed
  * the raw source (the complete RFC 822 message, Received headers included)
  * straight into lib/analyze.js. Message metadata from the Thunderbird
@@ -161,7 +161,7 @@
   }
 
   // The message the user is looking at. Thunderbird's messageDisplay API
-  // resolves it from the active mail tab — no Gmail legacy message ids,
+  // resolves it from the active mail tab — no legacy webmail message ids,
   // no "show original" HTTP request, no session key. This is exactly:
   //
   //   const tabs = await browser.tabs.query({ active: true, currentWindow: true });
@@ -318,7 +318,7 @@
 
   // The signed-in account's own address / name. Used by the panel's
   // "send as" hint and by the own-forward catch, replacing the old
-  // Gmail page-aria-label scrape.
+  // webmail page aria-label scrape.
   function loadAccountIdentity() {
     // The panel tab already knows the sending account from its URL.
     if (context.accountEmail) return Promise.resolve(null);
@@ -357,12 +357,14 @@
    * drafted complaint before the report tab starts loading.
    */
 
-  function stashReport(lane) {
+  function stashReport(lane, extra) {
     var a = (window.SpamAvengerUI && window.SpamAvengerUI.currentAnalysis &&
       window.SpamAvengerUI.currentAnalysis()) || null;
     if (!a) return Promise.resolve(false);
     var SA = window.SpamAvenger || {};
     var stash = {
+      date: a.date || "",
+      godaddy: (extra && extra.godaddy) || null,
       urls: (a.urls || []).slice(0, 10),
       from: a.from || context.metadata.author || "",
       subject: a.subject || context.metadata.subject || "",
@@ -422,16 +424,16 @@
   // Open an abuse/government form in a real browser tab. The complaint
   // data is written to storage FIRST, then the tab is created — the
   // reportfill.js content script in that tab must never win the race.
-  function openReportForm(url, lane) {
+  function openReportForm(url, lane, extra) {
     var target = String(url || "");
-    return stashReport(lane).then(function () {
+    return stashReport(lane, extra).then(function () {
       openTab(target);
       return true;
     });
   }
 
-  // Thunderbird's native compose window. No mail.google.com ?view=cm
-  // URL is involved any more: the drafted complaint goes straight into
+  // Thunderbird's native compose window. No webmail compose URL is
+  // involved any more: the drafted complaint goes straight into
   // a new message the user reviews and sends themselves.
   function composeComplaint(complaint) {
     var c = complaint || {};
@@ -460,7 +462,8 @@
   function mailtoFallback(opts) {
     // Last-resort fallback so the lane is never dead — for example when
     // the compose permission is not granted in a given installation.
-    var url = "mailto:" + encodeURIComponent(opts.to || "") +
+    var to = encodeURIComponent(opts.to || "").replace(/%40/gi, "@");
+    var url = "mailto:" + to +
       "?subject=" + encodeURIComponent(opts.subject || "") +
       "&body=" + encodeURIComponent(opts.body || "");
     openTab(url);
@@ -638,7 +641,9 @@
   window.SpamAvengerHost = {
     version: VERSION,
     context: function () { return context; },
-    openReportForm: openReportForm,
+    openReportForm: function (url, lane, extra) {
+      return openReportForm(url, lane, extra);
+    },
     composeComplaint: composeComplaint,
     openExternal: openExternal,
     openInTab: openInTab,
