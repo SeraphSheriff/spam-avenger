@@ -1,8 +1,7 @@
 # 🛡️ Spam Avenger for Gmail
 
 One click traces who **really** sent a spam email and writes the abuse
-complaint for you. The companion to [Spamfighter](https://github.com/SeraphSheriff/spamSentinel/tree/main/spamfighter) for
-people who live in Gmail.
+complaint for you. 
 
 ## The 10-second version
 
@@ -193,7 +192,7 @@ your Gmail account are never touched, uploaded, or sent anywhere.
 ## Limits (honest ones)
 
 - Desktop Gmail on the web only. Browser buttons can't run inside the
-  Gmail phone app — phone users should use the classic Spamfighter tool.
+  Gmail phone app.
 - Needs the email open in the reading pane (works on single messages;
   on long threads it analyzes the first message).
 - If the spammer's IP has no published abuse contact, there's nobody
@@ -217,10 +216,10 @@ your Gmail account are never touched, uploaded, or sent anywhere.
 
 Same fight, three weapons:
 
-| | Spamfighter | Spam Avenger for Gmail | spamSentinel |
+| | Spam Avenger for Gmail | Spam Avenger for Thunderbird | spamSentinel |
 |---|---|---|---|
-| Who | Anyone with a PC | Gmail users | cPanel server owners |
-| How | Save .eml files, double-click | One click in Gmail | Automatic server-side |
+| Who | Gmail users | Thunderbird users | cPanel server owners |
+| How | One click in Gmail | One click in Thunderbird | Automatic server-side |
 
 Built October 2026. Free forever. If it helps you punish a spammer,
 that's the whole point.
