@@ -6021,11 +6021,8 @@
     var u = String(url || "");
     if (!u) return null;
     try {
-      if (u.indexOf("accounts.google.com") !== -1) {
-        var parsedU = new URL(u);
-        if (parsedU.hostname === "accounts.google.com" && parsedU.searchParams.get("continue")) {
-          parsedU = new URL(parsedU.searchParams.get("continue"));
-        }
+      if (u.indexOf("/?view=cm") === 0 || u.indexOf("?view=cm") !== -1) {
+        var parsedU = new URL(u, "https://localhost");
         var p = parsedU.searchParams, body = p.get("body") || "";
         if (lastCopied && (!body || body.indexOf("[truncated") !== -1 || lastCopied.length > body.length + 40)) body = lastCopied;
         tbApi.runtime.sendMessage({ kind: "tb_compose", to: p.get("to") || "", cc: p.get("cc") || "", bcc: p.get("bcc") || "", subject: p.get("su") || "", body: body });
