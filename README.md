@@ -59,7 +59,7 @@ The only outbound network requests are public infrastructure lookups **about the
 
 #### Limits (honest ones)
 
-* **Desktop Thunderbird only** (v128+ ESR or newer). Add-ons aren't supported on Thunderbird for Android — mobile users can use the classic [Spamfighter](https://github.com/SeraphSheriff/spamSentinel/tree/main/spamfighter) tool.
+* **Desktop Thunderbird only** (v128+ ESR or newer). Add-ons aren't supported on Thunderbird for Android. 
 * **Needs a message open in the reading pane** (works on single messages; on multi-message threads it analyzes the selected message).
 * If the spammer's IP has no published abuse contact, there's nobody to email — the panel says so and points you to Google Safe Browsing and the domain's registrar/website host instead.
 
