@@ -1,6 +1,6 @@
 ### 🛡️ Spam Avenger for Thunderbird
 
-One click traces who **really** sent a spam or phishing email and writes the abuse complaint for you — 100% locally inside Mozilla Thunderbird. The companion to [Spamfighter](https://github.com/SeraphSheriff/spamSentinel/tree/main/spamfighter) for people who live in Thunderbird.
+One click traces who **really** sent a spam or phishing email and writes the abuse complaint for you — 100% locally inside Mozilla Thunderbird. 
 
 ---
 
