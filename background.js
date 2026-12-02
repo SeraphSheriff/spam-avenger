@@ -93,11 +93,7 @@
     });
   }
 
-  // Probe one host's website: HTTPS first (the modern web),
-  // plain HTTP when HTTPS fails outright at network level.
-  // An HTTP error status is still an ANSWER (a real server
-  // refusing is a real server) — only a network failure falls
-  // through to the second scheme.
+  // Probe one host's website over HTTPS only (never plain HTTP).
   function probeSite(host) {
     if (!HOST_RE.test(String(host || ""))) {
       return Promise.resolve({ outcome: "error", error: "bad-host" });
@@ -109,17 +105,8 @@
             finalUrl: r.finalUrl, finalHost: r.finalHost,
             contentType: r.contentType, text: r.text, raw: r.raw };
         }
-        return fetchText("http://" + host + "/", 6000, 9000)
-          .then(function (r2) {
-            if (r2 && !r2.error) {
-              return { outcome: "response", status: r2.status,
-                finalUrl: r2.finalUrl, finalHost: r2.finalHost,
-                contentType: r2.contentType, text: r2.text,
-                raw: r2.raw };
-            }
-            return { outcome: "error",
-              error: (r2 && r2.error) || (r && r.error) || "fetch-failed" };
-          });
+        return { outcome: "error",
+          error: (r && r.error) || "fetch-failed" };
       });
   }
 
@@ -187,44 +174,6 @@
   // it, silently. Checked at install/startup and whenever
   // permissions change; an API that can't answer leaves the
   // badge alone.
-  var GMAIL_ACCESS = { origins: ["https://mail.google.com/*"] };
-  function applyGmailBadge(granted) {
-    if (typeof granted !== "boolean") return;
-    if (!api.action || !api.action.setBadgeText) return;
-    try {
-      api.action.setBadgeText({ text: granted ? "" : "!" });
-      if (!granted && api.action.setBadgeBackgroundColor) {
-        api.action.setBadgeBackgroundColor(
-          { color: "#c0392b" });
-      }
-    } catch (e) {}
-  }
-  function refreshGmailBadge() {
-    if (!api.permissions || !api.permissions.contains) return;
-    try {
-      var r = api.permissions.contains(GMAIL_ACCESS,
-        function (g) { applyGmailBadge(g); });
-      if (r && typeof r.then === "function") {
-        r.then(function (g) { applyGmailBadge(g); },
-               function () {});
-      }
-    } catch (e) {}
-  }
-  if (api.runtime.onInstalled) {
-    api.runtime.onInstalled.addListener(refreshGmailBadge);
-  }
-  if (api.runtime.onStartup) {
-    api.runtime.onStartup.addListener(refreshGmailBadge);
-  }
-  if (api.permissions) {
-    if (api.permissions.onAdded) {
-      api.permissions.onAdded.addListener(refreshGmailBadge);
-    }
-    if (api.permissions.onRemoved) {
-      api.permissions.onRemoved.addListener(refreshGmailBadge);
-    }
-  }
-  refreshGmailBadge();
 
   // v1.0.95: the redirect walk, for the panel's Payload
   // domains section. On the user's click ONLY (the panel
@@ -254,6 +203,10 @@
         !HOST_RE.test(parsed.hostname || "")) {
       return Promise.resolve({ url: start, chain: [start],
         error: "bad-url" });
+    }
+    if (parsed.protocol === "http:") {
+      parsed.protocol = "https:";
+      start = parsed.href;
     }
     var chain = [start];
     var current = start;
@@ -294,7 +247,10 @@
             return { url: start, chain: chain,
               finalUrl: current, status: res.status };
           }
-          if (!/^https?:\/\//i.test(next) ||
+          if (/^http:\/\//i.test(next)) {
+            next = "https://" + next.slice(7);
+          }
+          if (!/^https:\/\//i.test(next) ||
               chain.indexOf(next) !== -1) {
             return { url: start, chain: chain,
               finalUrl: current, status: res.status };
@@ -412,7 +368,7 @@
       api.menus.create({
         id: "sa-open-tab",
         title: "Open Spam Avenger in New Tab",
-        contexts: ["browser_action", "message_display_action"]
+        contexts: ["message_display_action"]
       });
       api.menus.onClicked.addListener((info) => {
         if (info.menuItemId === "sa-open-tab") openAvengerTab();

@@ -1428,21 +1428,8 @@
   // failure: two ik-less show-original requests, both HTTP 404).
   // The server's own HTML still ships the bootstrap the page booted
   // from, escapes and all, exactly as delivered.
-  function fetchIkBootstrap(acct) {
-    var p;
-    try {
-      p = fetch("https://mail.google.com/mail/u/" + acct + "/",
-        { credentials: "include" });
-    } catch (e) {
-      return Promise.resolve(null);
-    }
-    return Promise.resolve(p).then(function (res) {
-      if (!res.ok) return null;
-      return res.text();
-    }, function () { return null; }).then(function (text) {
-      if (typeof text !== "string") return null;
-      return ikFromRawText(text);
-    });
+  function fetchIkBootstrap() {
+    return Promise.resolve(null);
   }
 
   function ikParam() {
@@ -2082,6 +2069,36 @@
     // send-as hints, status lines, the repeat-offender
     // note — those belong where they already are.
     var blockedNotes = [];
+      function reorderLanes() {
+        var green = [], blue = [], pid = [], other = [];
+        var kids = Array.prototype.slice.call(stack.children);
+        for (var i = 0; i < kids.length; i++) {
+          var el = kids[i];
+          if (el.id === "sf-blocked-group") continue;
+          if (el.classList && el.classList.contains("sf-acc-toggle")) {
+            var unit = [el];
+            if (kids[i + 1] && kids[i + 1].classList && kids[i + 1].classList.contains("sf-acc-panel")) {
+              unit.push(kids[++i]);
+            }
+            if (kids[i + 1] && kids[i + 1].classList && kids[i + 1].classList.contains("sf-status")) {
+              unit.push(kids[++i]);
+            }
+            if (el.id === "sf-sec-pid-toggle") pid.push(unit);
+            else if (el.classList.contains("sf-btn-green")) green.push(unit);
+            else blue.push(unit);
+          } else {
+            other.push([el]);
+          }
+        }
+        var ordered = green.concat(blue, pid, other);
+        ordered.forEach(function (u) {
+          u.forEach(function (node) { stack.appendChild(node); });
+        });
+        if (blockedGroupEl && blockedGroupEl.parentNode === stack) {
+          stack.appendChild(blockedGroupEl);
+        }
+      }
+
     var blockedGroupEl = null;
     var blockedGroupLive = false;
     function renderBlockedGroup() {
@@ -2445,7 +2462,14 @@
               }
             })({});
           } else {
-            window.open(formLane.url, "_blank", "noopener");
+            stashThenOpen(formLane.url, function () {}, null, {
+              description: (window.SpamAvenger.buildFormFieldEvidence && window.SpamAvenger.buildFormFieldEvidence(a, "description")) || "",
+              comments: (window.SpamAvenger.buildFormFieldEvidence && window.SpamAvenger.buildFormFieldEvidence(a, "description")) || "",
+              evidence: eta.value || "",
+              urls: (a.urls || []).slice(0, 10).map(function (u) { return String(u); }),
+              date: a.date || "",
+              headers: (window.SpamAvenger.buildFormFieldEvidence && window.SpamAvenger.buildFormFieldEvidence(a, "headersBody")) || ""
+            })({});
           }
           // v1.0.66: the form-kit lane IS the complaint lane for
           // these hosts — the evidence was copied and the form
@@ -2782,29 +2806,26 @@
             markAlreadyReported();
             return;
           }
-          var r = gmailReportPhishing();
           rb.disabled = true;
-          if (r.ok) {
-            // v1.0.66: Thunderbird's report dialog is on its way — the
-            // Google lane was launched.
+          tbApi.runtime.sendMessage({
+            kind: "tb_compose",
+            to: "reportphishing@google.com",
+            subject: "Phishing report: " + (a.subject || ""),
+            body: "Reporting phishing message sent via Google infrastructure.\n\nOrigin IP: " + (a.ip || a.originIp || "unknown"),
+            attachRawEml: window.__TB_ACTIVE_RAW__ || "",
+            emlFilename: "phishing-evidence.eml"
+          }).then(function () {
             recordLaunched("google");
             if (googleStatusEl) {
               googleStatusEl.textContent = saLaunchedText(Date.now());
             }
-            // v1.0.66-test2: badge the Google section toggle
-            // in-session (this inner button is the trigger).
             applyLaunchedBadge("google", Date.now());
-            rb.textContent = "Opening Gmail\u2019s report dialog\u2026";
-            // Re-arm: if the user cancels Thunderbird's dialog, the button
-            // comes back instead of staying dead until a page refresh.
+            rb.textContent = "Report addressed in Thunderbird\u2026";
             setTimeout(function () {
               rb.disabled = false;
               rb.textContent = "Report phishing to Google";
             }, 8000);
-          } else {
-            rb.textContent = "Couldn't open it (" + String(r.dbg).slice(0, 140) +
-              ") \u2014 use the three-dot menu manually";
-          }
+          });
         });
         reportPhishBtn = rb;
       }
@@ -2912,6 +2933,7 @@
           stack.insertBefore(sec.toggle, pidToggle);
           stack.insertBefore(sec.panel, pidToggle);
         }
+        reorderLanes();
       }
       // Shared Open-in-Gmail wiring for the two new email
       // complaints: the mail lane's flow (fit, paste fallback
@@ -3034,7 +3056,13 @@
             }, 6000);
             recordLaunched("website");
             applyLaunchedBadge("website", Date.now());
-            window.open(hint.url, "_blank", "noopener");
+            stashThenOpen(hint.url, function () {}, null, {
+              description: wEta.value || "",
+              comments: wEta.value || "",
+              evidence: wEta.value || "",
+              urls: (a.urls || []).slice(0, 10).map(function (u) { return String(u); }),
+              date: a.date || ""
+            })({});
           });
           wfw.appendChild(
             h("div", { "class": "sf-actions" }, wFormBtn));
@@ -3122,7 +3150,19 @@
       // (runLaneGating suppresses that duplicate). The three
       // shapes mirror the website section's exactly.
       var lh = a.linkHost;
-      if (a.linkHostHidden && a.linkCloudflare) {
+      if (lh && window.SpamAvenger && window.SpamAvenger.platformForHost) {
+        var pLink = window.SpamAvenger.primaryLinkDomain ? window.SpamAvenger.primaryLinkDomain(a) : "";
+        var uHost = (lh.url && window.SpamAvenger.hostOfUrl) ? window.SpamAvenger.hostOfUrl(lh.url) : "";
+        if ((lh.domain && window.SpamAvenger.platformForHost(lh.domain)) ||
+            (uHost && window.SpamAvenger.platformForHost(uHost)) ||
+            (pLink && window.SpamAvenger.platformForHost(pLink))) {
+          lh = null;
+        }
+      }
+      if (lh && lh.formLane && a.hyperscaler && lh.formLane === a.hyperscaler) {
+        lh = null;
+      }
+      if (lh && a.linkHostHidden && a.linkCloudflare) {
         // v1.0.92: the link host hides behind Cloudflare
         // and its origin never leaked — but Cloudflare
         // itself is a door. Its abuse form forwards the
@@ -3310,7 +3350,13 @@
             // every other lane's.
             recordLaunched("linkhost");
             applyLaunchedBadge("linkhost", Date.now());
-            window.open(lHint.url, "_blank", "noopener");
+            stashThenOpen(lHint.url, function () {}, null, {
+              description: lEta.value || "",
+              comments: lEta.value || "",
+              evidence: lEta.value || "",
+              urls: (a.urls || []).slice(0, 10).map(function (u) { return String(u); }),
+              date: a.date || ""
+            })({});
           });
           lfw.appendChild(
             h("div", { "class": "sf-actions" }, lFormBtn));
@@ -4325,6 +4371,11 @@
         if ((String(url || "").indexOf("://cloudflare.com") !== -1 || String(url || "").indexOf("cloud_platform_report") !== -1) && typeof stashThenOpen === "function") {
           var pUrls = (a.urls || []).slice(0, 10).map(function (u) { return String(u); });
           stashThenOpen(url, function () {}, null, {
+            description: ta.value,
+            comments: ta.value,
+            evidence: ta.value,
+            urls: pUrls,
+            date: a.date || "",
             cloudflare: {
               urls: pUrls,
               comments: ta.value,
@@ -4382,13 +4433,10 @@
           " \u2014 the message never names this domain; " +
           "the walk found it."));
         wrap.appendChild(h("p", { "class": "sf-fine" },
-          (pd.viaRedirect.chain || []).map(function (u) {
-            return SA.defangUrl ? SA.defangUrl(u) : u;
-          }).join(" \u2192 ")));
+          (pd.viaRedirect.chain || []).join(" \u2192 ")));
       } else if (pd.url) {
         wrap.appendChild(h("p", { "class": "sf-note" },
-          "Advertised in the message: " +
-          (SA.defangUrl ? SA.defangUrl(pd.url) : pd.url)));
+          "Advertised in the message: " + pd.url));
       }
       if (pd.benign) {
         wrap.appendChild(h("p", { "class": "sf-note" },
@@ -4661,8 +4709,11 @@
     }
     function renderPayloadSection() {
       var SA = window.SpamAvenger;
-      var rows = a.payloadDomains;
-      if (!SA || !rows || !rows.length) return;
+      var rows = (a.payloadDomains || []).filter(function (pd) {
+        if (pd && pd.platform && pd.platform.lane && a.hyperscaler && pd.platform.lane === a.hyperscaler) return false;
+        return true;
+      });
+      if (!SA || !rows.length) return;
       if (stack.querySelector("#sf-sec-payload-toggle")) return;
       var hasEmail = rows.some(function (pd) {
         return !!(pd.registrarComplaint || pd.hostComplaint);
@@ -4675,6 +4726,7 @@
         stack.insertBefore(sec.toggle, pidToggle);
         stack.insertBefore(sec.panel, pidToggle);
       }
+      reorderLanes();
       var w = h("div", { "class": "sf-complaint" });
       w.appendChild(h("p", { "class": "sf-note" },
         "The desks above cover the SENDER. These are the " +
@@ -5087,12 +5139,6 @@
       }
       if (bucket === "legit") {
         var pidToggle = stack.querySelector("#sf-sec-pid-toggle");
-        var pidPanel = stack.querySelector("#sf-sec-pid-panel");
-        if (pidToggle && pidPanel &&
-            stack.firstChild !== pidToggle) {
-          stack.insertBefore(pidToggle, stack.firstChild);
-          stack.insertBefore(pidPanel, pidToggle.nextSibling);
-        }
         if (pidToggle) {
           var anyOpen = false;
           var panels = stack.querySelectorAll(".sf-acc-panel");
@@ -5874,12 +5920,12 @@
             return;
           }
           if (!letter) refresh();
-          var url = "https://mail.google.com/mail/u/" + accountIndex() +
-            "/?view=cm&fs=1" +
-            "&to=" + encodeURIComponent(to) +
-            "&su=" + encodeURIComponent(letter.subject) +
-            "&body=" + encodeURIComponent(letter.body);
-          window.open(url, "_blank", "noopener");
+          tbApi.runtime.sendMessage({
+            kind: "tb_compose",
+            to: to,
+            subject: letter.subject,
+            body: letter.body
+          });
           // v1.0.66-test3: the demand compose actually opened
           // (the empty-To early return above never reaches
           // here) — the PID lane was launched. Record it and
@@ -5921,155 +5967,15 @@
     // collected (see addBlockedNote) and flip it live, so
     // the async gate notes from renderDomainTraceSections
     // render into it the moment they arrive.
+    reorderLanes();
     blockedGroupLive = true;
     renderBlockedGroup();
   }
 
-  function fetchOriginal(mid, onStep, ikIn) {
-    // v1.0.63: the caller (fetchOriginalWithRetry) resolves the key —
-    // sync hunts plus the async bootstrap fetch — and passes it in.
-    // A call without ikIn keeps the old sync-only behavior.
-    var ik = (typeof ikIn !== "undefined") ? ikIn : ikParam();
-    var acct = accountIndex();
-    var urls = [];
-    if (ik) {
-      urls.push("https://mail.google.com/mail/u/" + acct + "/?ui=2&ik=" + ik +
-        "&view=om&th=" + encodeURIComponent(mid));
-    }
-    urls.push("https://mail.google.com/mail/u/" + acct + "/?ui=2&view=om&th=" +
-      encodeURIComponent(mid));
-    urls.push("https://mail.google.com/mail/u/" + acct + "/?view=om&th=" +
-      encodeURIComponent(mid));
-
-    function cleanErr(e) {
-      try {
-        if (e && e.message) return String(e.message);
-        return String(e);
-      } catch (x) {
-        return "unknown error";
-      }
-    }
-
-    function step(s) {
-      if (onStep) { try { onStep(s); } catch (e) {} }
-    }
-
-    var failures = [];
-
-    // One candidate view=om URL → Promise<raw string | null>.
-    //
-    // v1.0.33 root cause: Thunderbird's "show original" page is now just a
-    // summary table (Message ID / From / Subject / SPF…) plus a
-    // "Download Original" link — the message BODY never appears in
-    // the page text, so scraping innerText returned headers-only text
-    // and every link in the body was lost. The raw message lives
-    // behind that page's own Download link, so follow it: fetch the
-    // link's target and use its text verbatim (no DOMParser pass —
-    // it IS the raw message). Only when there is no download link,
-    // or the download fetch fails, fall back to the pre-1.0.33
-    // page-text scrape for this candidate.
-    function fetchCandidate(pageUrl, n) {
-      function note(msg) { failures.push("try " + n + ": " + msg); }
-      var p;
-      try {
-        p = fetch(pageUrl, { credentials: "include" });
-      } catch (e) {
-        note("couldn't start request");
-        return Promise.resolve(null);
-      }
-      return Promise.resolve(p).then(function (res) {
-        if (!res.ok) {
-          note("HTTP " + res.status);
-          return null; // try next form
-        }
-        return res.text();
-      }, function () {
-        note("network error");
-        return null; // network-level fail -> try next form
-      }).then(function (html) {
-        if (typeof html !== "string") return html; // came from note() path
-        var doc = new DOMParser().parseFromString(html, "text/html");
-        // Pre-1.0.33 behavior: the page's visible text, used as a
-        // fallback when the download route isn't available.
-        function fallback() {
-          var text = doc.body ? doc.body.innerText : "";
-          if (text && text.indexOf("Received:") !== -1) return text;
-          note("page had no headers");
-          return null;
-        }
-        // The page's own "Download Original" anchor: match its
-        // visible text, with the download URL shape as a fallback.
-        var anchors = doc.querySelectorAll("a");
-        var dl = null;
-        for (var j = 0; j < anchors.length; j++) {
-          var label = (anchors[j].textContent || "").trim();
-          var href = anchors[j].getAttribute("href") || "";
-          if (/download original/i.test(label) ||
-              href.indexOf("disp=att") !== -1 ||
-              href.indexOf("view=att") !== -1) {
-            dl = anchors[j];
-            break;
-          }
-        }
-        if (!dl) {
-          note("no download link on page");
-          return fallback();
-        }
-        var dlUrl = dl.getAttribute("href") || "";
-        try { dlUrl = new URL(dlUrl, pageUrl).href; } catch (e) {}
-        var dp;
-        try {
-          dp = fetch(dlUrl, { credentials: "include" });
-        } catch (e) {
-          note("download couldn't start");
-          return fallback();
-        }
-        return Promise.resolve(dp).then(function (res2) {
-          if (!res2.ok) {
-            note("download HTTP " + res2.status);
-            return fallback();
-          }
-          return res2.text().then(function (raw) {
-            // The download target is the raw message itself — return
-            // it untouched when it looks like one.
-            if (raw && raw.indexOf("Received:") !== -1) return raw;
-            note("download had no headers");
-            return fallback();
-          });
-        }, function () {
-          note("download network error");
-          return fallback();
-        });
-      });
-    }
-
-    function attempt(i) {
-      if (i >= urls.length) {
-        throw new Error("Gmail wouldn't hand over the headers. " +
-          failures.join("; "));
-      }
-      step("Fetching full headers (try " + (i + 1) + "/" + urls.length + ")\u2026");
-      return fetchCandidate(urls[i], i + 1).then(function (raw) {
-        if (raw !== null) return raw;
-        return attempt(i + 1);
-      }).catch(function (e) {
-        // Normalize to a plain string: Firefox wraps cross-compartment
-        // rejection values in an unreadable wrapper otherwise.
-        throw new Error(cleanErr(e));
-      });
-    }
-    return attempt(0);
+  function fetchOriginal() {
+    return Promise.reject(new Error("Thunderbird uses messages.getRaw"));
   }
 
-  // v1.0.63: resolve the session key, run the fetch, and on a
-  // headers failure make ONE fresh-key retry. Resolution order:
-  // the sync hunts (instant, and in Firefox they always hit); only
-  // when they come up empty does the async bootstrap fetch run —
-  // the Chrome path. The retry covers a stale scraped key: if the
-  // bootstrap produces a DIFFERENT key than the one that just
-  // failed, the ik-form request runs once more with it. When no
-  // key exists anywhere, the error says so instead of leaving the
-  // user staring at bare 404s.
   function fetchOriginalWithRetry(mid, onStep) {
     var acct = accountIndex();
     function step0(s) { if (onStep) { try { onStep(s); } catch (e) {} } }
@@ -6115,7 +6021,7 @@
     var u = String(url || "");
     if (!u) return null;
     try {
-      if (u.indexOf("mail.google.com") !== -1) {
+      if (u.indexOf("accounts.google.com") !== -1) {
         var parsedU = new URL(u);
         if (parsedU.hostname === "accounts.google.com" && parsedU.searchParams.get("continue")) {
           parsedU = new URL(parsedU.searchParams.get("continue"));

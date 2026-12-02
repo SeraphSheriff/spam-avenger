@@ -1,10 +1,10 @@
 /*
- * Spam Avenger for Gmail — report-form filler (v1.0.64)
+ * Spam Avenger for Thunderbird — report-form filler (v1.0.64)
  *
  * Runs only on the Google Safe Browsing report page, the FTC's
  * ReportFraud wizard, and (since v1.0.78) GoDaddy's phishing
  * report form. When the user clicks "Report to FTC" or
- * "Report to Google Safe Browsing" in the Gmail panel, content.js
+ * "Report to Google Safe Browsing" in the Thunderbird panel, content.js
  * stashes the case details (phish URLs, sender, subject, sending IP,
  * server) in chrome.storage.local and waits for the write before
  * opening the form. This script reads that stash — only if it is
@@ -325,8 +325,6 @@
  */
 (function () {
   "use strict";
-var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathname.indexOf("cloud_platform_report")!==-1){try{var _a=typeof browser!=="undefined"?browser:chrome;_a.storage.local.get(null,function(all){for(var k in all)if(all[k]&&typeof all[k]==="object"&&(all[k].description||all[k].comments||all[k].evidence||all[k].cloudflare||all[k].headers))__saGcp=all[k];});}catch(e){}}
-
 
   /* ---------------- banner ---------------- */
 
@@ -392,16 +390,25 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       try { console.log("[SpamAvenger] " + line); } catch (e) {}
     }
 
+    function setNodeText(node, txt) {
+      if (!node) return;
+      while (node.firstChild) node.removeChild(node.firstChild);
+      if (txt) node.appendChild(document.createTextNode(txt));
+    }
+
     function render() {
       if (!el) return;
-      if (headEl) headEl.textContent = headerText;
-      var pairs = [[leadEl, state.lead], [sub1El, state.sub1],
-        [sub2El, state.sub2]];
-      for (var i = 0; i < pairs.length; i++) {
-        if (!pairs[i][0]) continue;
-        pairs[i][0].textContent = pairs[i][1] || "";
-        pairs[i][0].style.display = pairs[i][1] ? "" : "none";
-      }
+      setNodeText(headEl, headerText);
+      var items = [
+        { el: leadEl, txt: state.lead },
+        { el: sub1El, txt: state.sub1 },
+        { el: sub2El, txt: state.sub2 }
+      ];
+      items.forEach(function (it) {
+        if (!it.el) return;
+        setNodeText(it.el, it.txt || "");
+        it.el.style.setProperty("display", it.txt ? "block" : "none", "important");
+      });
     }
 
     // v1.0.40: when a fill lands, pulse the banner's background
@@ -418,7 +425,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
     // carries the base dark style, which is the settle state.
     // v1.0.42: the trigger moved into set() (see below) — any
     // genuine change of the lead line pulses, fills included.
-    var PULSE_DARK = "rgba(15,23,42,0.98)";
+    var PULSE_DARK = "rgba(17,17,17,0.94)";
     var PULSE_GREEN = "#1e8e3e"; // the panel's action green
     var pulseTimer = null;
     function attention() {
@@ -479,13 +486,12 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       el.setAttribute("style",
         "position:fixed !important;top:12px !important;" +
         "right:12px !important;z-index:2147483647 !important;" +
-        "background:rgba(15,23,42,0.98) !important;" +
-        "border:1.5px solid rgba(255,255,255,0.32) !important;" +
-        "color:#ffffff !important;" +
+        "background:rgba(17,17,17,0.94) !important;" +
+        "color:#fff !important;" +
         "font-family:-apple-system,'Segoe UI',Roboto,Arial," +
         "Helvetica,sans-serif !important;" +
-        "font-size:13.5px !important;line-height:1.45 !important;" +
-        "padding:12px 14px !important;border-radius:10px !important;" +
+        "font-size:16px !important;line-height:1.45 !important;" +
+        "padding:14px 16px !important;border-radius:8px !important;" +
         "pointer-events:auto !important;" +
         // v1.0.83: resizable. width (not just max-width)
         // so the native resize grip has a box to change;
@@ -493,8 +499,8 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
         // narrower than its text needs, never wider or
         // taller than the viewport; a long pane scrolls
         // internally instead of running off-screen.
-        "width:360px !important;max-width:90vw !important;" +
-        "min-width:250px !important;min-height:120px !important;" +
+        "width:420px !important;max-width:90vw !important;" +
+        "min-width:260px !important;min-height:120px !important;" +
         "max-height:calc(100vh - 24px) !important;" +
         "resize:both !important;overflow:auto !important;" +
         "white-space:pre-wrap !important;" +
@@ -547,89 +553,19 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       var head = document.createElement("div");
       headEl = head;
       head.textContent = headerText;
-      var minimized = false, dockLeft = false;
-      var dockBtn = document.createElement("button");
-      dockBtn.type = "button";
-      dockBtn.textContent = "\u21C4";
-      dockBtn.title = "Move Guide Left / Right";
-      dockBtn.setAttribute("style",
-        "position:absolute !important;top:4px !important;right:62px !important;" +
-        "width:28px !important;height:28px !important;padding:0 !important;" +
-        "background:transparent !important;border:none !important;color:#ffffff !important;" +
-        "font-size:16px !important;line-height:28px !important;cursor:pointer !important;");
-      dockBtn.addEventListener("click", function () {
-        dockLeft = !dockLeft;
-        if (dockLeft) {
-          el.style.removeProperty("right");
-          el.style.setProperty("left", "12px", "important");
-        } else {
-          el.style.removeProperty("left");
-          el.style.setProperty("right", "12px", "important");
-        }
-      });
-
-      var minBtn = document.createElement("button");
-      minBtn.type = "button";
-      minBtn.textContent = "\u2013";
-      minBtn.title = "Minimize / Expand Guide";
-      minBtn.setAttribute("style",
-        "position:absolute !important;top:4px !important;right:34px !important;" +
-        "width:28px !important;height:28px !important;padding:0 !important;" +
-        "background:transparent !important;border:none !important;color:#ffffff !important;" +
-        "font-size:18px !important;line-height:28px !important;cursor:pointer !important;");
-      minBtn.addEventListener("click", function () {
-        minimized = !minimized;
-        var kids = el.children;
-        for (var k = 0; k < kids.length; k++) {
-          if (kids[k] === head || kids[k] === close || kids[k] === minBtn || kids[k] === dockBtn) continue;
-          kids[k].style.setProperty("display", minimized ? "none" : "", "important");
-        }
-        minBtn.textContent = minimized ? "+" : "\u2013";
-        if (minimized) {
-          el.style.setProperty("min-height", "0", "important");
-          el.style.setProperty("height", "auto", "important");
-          el.style.setProperty("resize", "none", "important");
-        } else {
-          el.style.setProperty("min-height", "120px", "important");
-          el.style.setProperty("resize", "both", "important");
-          render();
-        }
-      });
-
-      el.appendChild(dockBtn);
-      el.appendChild(minBtn);
-
       head.setAttribute("style",
-        "font-size:15px !important;font-weight:bold !important;color:#ffffff !important;" +
-        "margin:0 88px 8px 0 !important;cursor:move !important;user-select:none !important;");
-      head.title = "Drag to move Guide anywhere";
-      var dragOffX = 0, dragOffY = 0, draggingHead = false;
-      head.addEventListener("mousedown", function (ev) {
-        var r = el.getBoundingClientRect();
-        draggingHead = true;
-        dragOffX = ev.clientX - r.left;
-        dragOffY = ev.clientY - r.top;
-        ev.preventDefault();
-      });
-      document.addEventListener("mousemove", function (ev) {
-        if (!draggingHead || !el) return;
-        var nx = Math.max(4, Math.min(window.innerWidth - 80, ev.clientX - dragOffX));
-        var ny = Math.max(4, Math.min(window.innerHeight - 40, ev.clientY - dragOffY));
-        el.style.removeProperty("right");
-        el.style.setProperty("left", nx + "px", "important");
-        el.style.setProperty("top", ny + "px", "important");
-      });
-      document.addEventListener("mouseup", function () { draggingHead = false; });
+        "font-size:18px !important;font-weight:bold !important;" +
+        "margin:0 24px 6px 0 !important;");
       leadEl = document.createElement("div");
       leadEl.setAttribute("style",
-        "font-size:18px !important;font-weight:bold !important;" +
+        "color:#fff !important;font-size:18px !important;font-weight:bold !important;" +
         "margin:0 0 6px 0 !important;");
       sub1El = document.createElement("div");
       sub1El.setAttribute("style",
-        "font-size:16px !important;margin:0 0 6px 0 !important;");
+        "color:#fff !important;font-size:16px !important;margin:0 0 6px 0 !important;");
       sub2El = document.createElement("div");
       sub2El.setAttribute("style",
-        "font-size:16px !important;margin:0 !important;" +
+        "color:#fff !important;font-size:16px !important;margin:0 !important;" +
         "overflow-wrap:anywhere !important;");
       el.appendChild(close);
       el.appendChild(head);
@@ -761,99 +697,8 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
   // the v1.0.78 tests.
   var SA_USER_EMAIL_KEY = "sa_user_email";
 
-  chrome.storage.local.get("pendingReport", function (res) {
-
-    if (location.pathname.indexOf("cloud_platform_report") !== -1) {
-      var g = res && res.pendingReport ? res.pendingReport : null;
-      var desc = g ? ((g.cloudflare && g.cloudflare.evidence) || g.description || g.comments || g.evidence || "") : "";
-      var hdrs = g ? (g.headers || g.rawHeaders || "") : "";
-      var full = (desc + (hdrs ? "\n\nHeaders:\n" + hdrs : "")).trim();
-      var svc = /storage\.googleapis\.com/i.test(full) ? "Cloud Storage"
-              : (/appspot\.com/i.test(full) ? "Google App Engine"
-              : (/compute engine|googleusercontent\.com|gce/i.test(full) ? "Compute Engine" : "Not Sure"));
-      var filled = false, picked = false, flashed = false;
-
-      function triggerHeroFlash() {
-        if (flashed) return;
-        flashed = true;
-        Diag.setHeader("Spam Avenger — Report Sent!");
-        Diag.set("lead", "\uD83C\uDF89 Submitted to Google Cloud!");
-        Diag.set("note", "Check your inbox and click Google's verification link so they process the takedown right away.");
-        var ov = document.createElement("div");
-        ov.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;background:radial-gradient(circle at center,rgba(34,197,94,0.35),transparent 70%);transition:opacity 1.2s ease;";
-        document.body.appendChild(ov);
-        setTimeout(function () { ov.style.opacity = "0"; setTimeout(function () { ov.remove(); }, 1300); }, 400);
-      }
-
-      function fillGcp() {
-        if (document.body && /Your email has been sent|Your case has been created/i.test(document.body.innerText || "")) {
-          triggerHeroFlash();
-          return true;
-        }
-        if (!full) return false;
-        var ch = false;
-        if (!picked) {
-          var radios = document.querySelectorAll("input[type=radio],[role=radio]");
-          var any = false;
-          for (var r = 0; r < radios.length; r++) {
-            if (radios[r].checked || radios[r].getAttribute("aria-checked") === "true") any = true;
-          }
-          if (!any && radios.length) {
-            var nodes = document.querySelectorAll("label,[role=radio],span,div");
-            for (var i = 0; i < nodes.length; i++) {
-              if ((nodes[i].textContent || "").trim() === svc) {
-                nodes[i].click();
-                var inp = nodes[i].querySelector("input[type=radio]") || (nodes[i].htmlFor && document.getElementById(nodes[i].htmlFor));
-                if (inp) inp.click();
-                picked = true; ch = true; break;
-              }
-            }
-          }
-        }
-        var tas = document.querySelectorAll("textarea");
-        for (var i = 0; i < tas.length; i++) {
-          var t = tas[i];
-          if (t.offsetParent === null || t.value) continue;
-          var ml = parseInt(t.getAttribute("maxlength") || "0", 10);
-          t.focus();
-          t.value = (ml > 0 && ml <= 1200 || i === 0) ? (desc || full).slice(0, 980) : full;
-          t.dispatchEvent(new Event("input", { bubbles: true }));
-          t.dispatchEvent(new Event("change", { bubbles: true }));
-          filled = true; ch = true;
-        }
-        return ch;
-      }
-
-      function refreshGuide() {
-        if (flashed) return;
-        Diag.setHeader("Spam Avenger Guide");
-        Diag.set("lead", filled
-          ? "\u2713 Filled Abuse details (within 1,000-char limit)."
-          : (full ? "1. Select \"" + svc + "\" (or Not Sure) on the left to reveal & auto-fill Abuse details." : "Open a spam email in Thunderbird and click Google Cloud abuse form first."));
-        var guideSteps = [
-          "No Google sign-in is required — ignore the Sign in banner.",
-          "Enter your Email address * (Spam Avenger never fills personal fields).",
-          "Select Google Cloud Platform Service * (" + svc + " or Not Sure).",
-          "Pick the Abuse date (date you received the email).",
-          "Review Abuse details * (already filled) and click Submit."
-        ];
-        if (typeof Diag.setSteps === "function") Diag.setSteps(guideSteps);
-        else Diag.set("steps", guideSteps);
-        Diag.set("lead", (filled ? "\u2713 Filled Abuse details (within 1,000-char limit).\n\n" : "") +
-          "• No Google sign-in is required.\n" +
-          "• Enter your Email address *.\n" +
-          "• Select Service * (" + svc + " or Not Sure).\n" +
-          "• Pick the Abuse date, review Abuse details, and click Submit.");
-      }
-
-      if (full) { Diag.set("evidence", full); Diag.set("copyText", full); }
-      fillGcp();
-      refreshGuide();
-      new MutationObserver(function () { if (fillGcp()) refreshGuide(); }).observe(document.body, { childList: true, subtree: true });
-      setInterval(function () { if (fillGcp()) refreshGuide(); }, 700);
-      return;
-    }
-
+  var __saStore = (typeof browser !== "undefined" && browser.storage && browser.storage.local) ? browser.storage.local : chrome.storage.local;
+  function __saOnPending(res) {
     if (chrome.runtime && chrome.runtime.lastError) {
       Diag.debug("stash: READ ERROR: " +
         (chrome.runtime.lastError.message || "unknown error"));
@@ -887,7 +732,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       Diag.debug("stash: STALE (age " +
         (ageS < 0 ? "?" : ageS) + "s)");
       Diag.set("lead", "That saved report was too old to use. Go " +
-        "back to the email in Gmail and click the report button " +
+        "back to the email in Thunderbird and click the report button " +
         "again.");
       clearStash();
       return;
@@ -962,8 +807,16 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       // FTC's and GoDaddy's.
       Diag.setHeader("Spam Avenger Guide");
       guideCloudflare(stash);
+    } else if (location.hostname === "support.google.com" && location.pathname.indexOf("cloud_platform_report") !== -1) {
+      Diag.setHeader("Spam Avenger Guide");
+      guideGoogleCloud(stash);
     }
-  });
+  }
+  try {
+    var __p = __saStore.get("pendingReport");
+    if (__p && typeof __p.then === "function") __p.then(__saOnPending, function () { __saOnPending({}); });
+    else __saStore.get("pendingReport", __saOnPending);
+  } catch (e) { __saOnPending({}); }
 
   function clearStash() {
     try { chrome.storage.local.remove("pendingReport"); } catch (e) {}
@@ -1268,7 +1121,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
               "close this form.");
           } else {
             Diag.set("lead", "\u26A0 I couldn't fill this form in.");
-            Diag.set("sub1", "Go back to the email in Gmail — " +
+            Diag.set("sub1", "Go back to the email in Thunderbird — " +
               "the panel there has the details if you want to " +
               "paste them in.");
           }
@@ -1462,7 +1315,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
 
     Diag.debug("url field: searching…");
     Diag.set("lead", "Filling in the report form from your email…");
-    var deadline = Date.now() + 30000; // poll up to ~30s for the form
+    var deadline = Date.now() + 15 * 60 * 1000; // poll up to ~30s for the form
     var timer = setInterval(function () {
       var urlField = findUrlField();
       if (!urlField) {
@@ -2108,7 +1961,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       return {
         lead: "\u26A0 I couldn't fill this form in.",
         sub1: "The form didn't load the way I " +
-          "expected \u2014 the panel in Gmail has copy " +
+          "expected \u2014 the panel in Thunderbird has copy " +
           "boxes for every field, if you'd rather " +
           "paste them in.",
         sub2: ""
@@ -2132,16 +1985,16 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
         } else if (k === "description") {
           notes.push("The description box is empty " +
             "\u2014 the report text is in the copy box " +
-            "in the Gmail panel.");
+            "in the Thunderbird panel.");
         }
       } else if (o === "notfound") {
         notes.push("I couldn't find the " + bare(k) +
           " box \u2014 the form may have changed; its " +
-          "copy is in the panel in Gmail.");
+          "copy is in the panel in Thunderbird.");
       } else if (o === "wiped") {
         notes.push("The form wouldn't keep what I " +
           "wrote in the " + bare(k) + " box \u2014 its " +
-          "copy is in the panel in Gmail.");
+          "copy is in the panel in Thunderbird.");
       }
     });
     var lead;
@@ -2283,7 +2136,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
         "Verification Code, and type in the " +
         "6-digit code it emails you. The email is " +
         "in Chinese; the code is the number in " +
-        "it, and Gmail\u2019s Translate button " +
+        "it, and Thunderbird\u2019s Translate button " +
         "can read the rest. It\u2019s valid for " +
         "5 minutes.",
       "The last step asks you to read and " +
@@ -2303,7 +2156,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
         "Verification Code, and type in the " +
         "6-digit code it emails you. The email is " +
         "in Chinese; the code is the number in " +
-        "it, and Gmail\u2019s Translate button " +
+        "it, and Thunderbird\u2019s Translate button " +
         "can read the rest. It\u2019s valid for " +
         "5 minutes \u2014 codes can arrive late, " +
         "so if one doesn\u2019t land, resend once " +
@@ -2591,7 +2444,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       notes.push("The description box is empty \u2014 " +
         "the report text didn't fit the form's " +
         "50\u20132,000 character window; its copy is " +
-        "in the box below and in the Gmail panel.");
+        "in the box below and in the Thunderbird panel.");
     }
     var lead;
     if (formGone) {
@@ -2599,7 +2452,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
         "step in.";
       notes.unshift("The form's boxes didn't match " +
         "what I know of this page \u2014 the report " +
-        "text is in the box below and in the Gmail " +
+        "text is in the box below and in the Thunderbird " +
         "panel, if you want to paste it in.");
     } else if (filled.length) {
       lead = "\u2713 I filled in " + joinNames(filled) +
@@ -2905,7 +2758,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
     }
     if (outcomes.comments === "skipped") {
       notes.push("The Comments box is empty — the short " +
-        "version of the report is in the Gmail panel, " +
+        "version of the report is in the Thunderbird panel, " +
         "if you want it there.");
     }
     // v1.0.90: blockers first. A required field left
@@ -4252,7 +4105,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
         Diag.debug("details: NOT FOUND (wizard watched 10 min)");
         Diag.set("sub1", "\u26A0 I couldn't spot the Comments box. " +
           "If you reach it, you can paste the case details from " +
-          "the panel in Gmail.");
+          "the panel in Thunderbird.");
         stopAll();
         return;
       }
@@ -4886,7 +4739,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       // has no case for this desk. Say so plainly and
       // stand down — no guide, no clicks, no fills.
       Diag.set("lead", "I don't have a case loaded " +
-        "for this form. Open the spam in Gmail and " +
+        "for this form. Open the spam in Thunderbird and " +
         "click the registrar's report button \u2014 " +
         "I'll walk the form with you.");
       Diag.debug("nameabuse: no matching payload in " +
@@ -5591,7 +5444,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       // (a typed URL, the link-host kit, an expired
       // case): stand down gracefully, like every lane.
       Diag.set("lead", "I don't have a case loaded " +
-        "for this form. Open the message in Gmail and " +
+        "for this form. Open the message in Thunderbird and " +
         "use Spam Avenger's Amazon AWS button — it " +
         "brings the report with it.");
       Diag.debug("aws: no aws payload in the stash — " +
@@ -6415,7 +6268,7 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       // (a typed URL, an expired case): stand down
       // gracefully, like every lane.
       Diag.set("lead", "I don't have a case loaded " +
-        "for this form. Open the message in Gmail and " +
+        "for this form. Open the message in Thunderbird and " +
         "use Spam Avenger's Cloudflare button in the " +
         "Link host section — it brings the report " +
         "with it.");
@@ -6523,4 +6376,196 @@ var __saGcp=null;if(location.hostname.indexOf("google.com")!==-1&&location.pathn
       }
     }, 500);
   }
+
+  function queryDeepAll(selector, root) {
+    var out = [];
+    root = root || document;
+    try {
+      var list = root.querySelectorAll(selector);
+      list.forEach(function (el) { out.push(el); });
+    } catch (e) {}
+    var all = root.querySelectorAll("*");
+    all.forEach(function (el) {
+      if (el.shadowRoot) {
+        out = out.concat(queryDeepAll(selector, el.shadowRoot));
+      }
+    });
+    return out;
+  }
+
+  function detectGcpService(stash) {
+    var urls = (stash && Array.isArray(stash.urls)) ? stash.urls.join(" ") : "";
+    var blob = (urls + " " + ((stash && stash.description) || "") + " " + ((stash && stash.comments) || "") + " " + ((stash && stash.evidence) || "") + " " + ((stash && stash.headers) || "")).toLowerCase();
+    if (blob.indexOf("appspot.com") !== -1 || blob.indexOf("appengine.") !== -1) return { value: "google_app_engine", label: "Google App Engine" };
+    if (blob.indexOf("://googleapis.com") !== -1 || blob.indexOf("storage.cloud.") !== -1) return { value: "cloud_storage", label: "Cloud Storage" };
+    if (blob.indexOf("bigquery.") !== -1) return { value: "big_query", label: "Big Query" };
+    if (blob.indexOf("sqladmin.") !== -1 || blob.indexOf("cloudsql") !== -1) return { value: "cloud_sql", label: "Cloud SQL" };
+    if (blob.indexOf("datastore.") !== -1) return { value: "cloud_datastore", label: "Cloud Data Store" };
+    if (blob.indexOf("memorystore") !== -1 || blob.indexOf("redis.") !== -1) return { value: "cloud_memorystore", label: "Cloud Memory Store" };
+    if (blob.indexOf("generativelanguage.") !== -1 || blob.indexOf("aiplatform.") !== -1 || blob.indexOf("vertexai") !== -1) return { value: "cloud_ai", label: "Cloud AI" };
+    return { value: "compute_engine", label: "Compute Engine" };
+  }
+
+  function fillWizField(el, val) {
+    try { el.focus(); } catch (e) {}
+    setNativeValue(el, val);
+    try { el.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key: "a" })); } catch (e) {}
+    try { el.dispatchEvent(new Event("blur", { bubbles: true })); } catch (e) {}
+  }
+
+  function guideGoogleCloud(stash) {
+    try {
+      Diag.set("lead", "Google Cloud report ready — picking service & filling details.");
+      var s = Object.assign({}, (typeof __saGcp !== "undefined" && __saGcp) || {}, stash || {});
+      var svc = detectGcpService(s);
+      var fallbackTxt = "";
+      try { fallbackTxt = detailsText(s, 980) || ""; } catch (e) {}
+      var rawDetails = s.description || s.comments || s.evidence || fallbackTxt || "";
+      var details = rawDetails.length > 980 ? rawDetails.slice(0, 977) + "..." : rawDetails;
+      var dateStr = "";
+      if (s.date) {
+        var d = new Date(s.date);
+        if (!isNaN(d.getTime())) dateStr = d.toISOString().slice(0, 10);
+      }
+      if (!dateStr) dateStr = new Date().toISOString().slice(0, 10);
+
+      Diag.set("lead", "Google Cloud report ready — pick " + svc.label + ".");
+      Diag.set("sub1", "Service: " + svc.label + " (inferred from message/URLs).");
+      Diag.set("sub2", "Enter Name & Email, verify Abuse details (<= 1,000 chars), and click Submit.");
+      Diag.setExtra(function () {
+        var box = document.createElement("div");
+        box.setAttribute("style", "margin-top:10px !important;padding-top:10px !important;border-top:1px solid rgba(255,255,255,0.2) !important;");
+        var info = document.createElement("div");
+        info.setAttribute("style", "font-size:13px !important;color:#e8eaed !important;margin-bottom:6px !important;");
+        info.appendChild(document.createTextNode("Abuse date: " + dateStr + "  |  Service: " + svc.label));
+        box.appendChild(info);
+        if (details) {
+          var ta = document.createElement("textarea");
+          ta.readOnly = true;
+          ta.value = details;
+          ta.setAttribute("style", "width:100% !important;height:90px !important;box-sizing:border-box !important;background:#1f2937 !important;color:#fff !important;border:1px solid #4b5563 !important;border-radius:6px !important;padding:6px !important;font-size:12px !important;font-family:monospace !important;margin-bottom:6px !important;");
+          box.appendChild(ta);
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.appendChild(document.createTextNode("Copy Abuse Details (" + details.length + " chars)"));
+          btn.setAttribute("style", "background:#1e8e3e !important;color:#fff !important;border:none !important;border-radius:6px !important;padding:6px 12px !important;font-size:13px !important;font-weight:bold !important;cursor:pointer !important;");
+          btn.addEventListener("click", function () {
+            try { ta.focus(); ta.select(); document.execCommand("copy"); } catch (e) {}
+            if (navigator.clipboard) navigator.clipboard.writeText(details).catch(function () {});
+            while (btn.firstChild) btn.removeChild(btn.firstChild);
+            btn.appendChild(document.createTextNode("Copied to clipboard ✓"));
+          });
+          box.appendChild(btn);
+        }
+        return box;
+      });
+
+      var doneRadio = false, doneDetails = false, doneDate = false, doneEmail = false, announcedFill = false;
+      var userEmail = "";
+      try {
+        var stApi = (typeof browser !== "undefined" ? browser : chrome).storage.local;
+        stApi.get("saUserEmail", function (res) {
+          if (res && typeof res.saUserEmail === "string") userEmail = res.saUserEmail;
+        });
+      } catch (e) {}
+
+      function fillPass() {
+        if (!doneRadio) {
+          var radios = queryDeepAll("input, label, div, span, li");
+          var targetRadio = null;
+          radios.forEach(function (r) {
+            if (targetRadio) return;
+            var tag = (r.tagName || "").toUpperCase();
+            var role = r.getAttribute ? (r.getAttribute("role") || "") : "";
+            var val = (r.value || (r.getAttribute && r.getAttribute("data-value")) || "").toLowerCase();
+            var txt = (r.textContent || (r.getAttribute && r.getAttribute("aria-label")) || "").trim().toLowerCase();
+            if ((tag === "INPUT" && r.type === "radio" && val === svc.value) ||
+                ((tag === "LABEL" || role === "radio") && (txt === svc.label.toLowerCase() || txt.indexOf(svc.label.toLowerCase()) === 0))) {
+              targetRadio = r;
+            }
+          });
+          if (targetRadio) {
+            try { targetRadio.click(); } catch (e) {}
+            doneRadio = true;
+          }
+        }
+
+        if (!doneDate && dateStr) {
+          var dateInputs = queryDeepAll("input");
+          var dateInp = null;
+          dateInputs.forEach(function (inp) {
+            if (dateInp || inp.value) return;
+            var nm = ((inp.name || "") + " " + (inp.getAttribute("aria-label") || "") + " " + (inp.placeholder || "")).toLowerCase();
+            if (inp.type === "date" || nm.indexOf("date") !== -1) dateInp = inp;
+          });
+          if (dateInp) {
+            fillWizField(dateInp, dateStr);
+            if (dateInp.value) doneDate = true;
+          }
+        }
+
+        if (!doneDetails && details) {
+          var tas = queryDeepAll("textarea");
+          var ta = null;
+          tas.forEach(function (cand) {
+            if (ta || cand.disabled || cand.readOnly) return;
+            if (cand.closest && cand.closest("#spam-avenger-banner")) return;
+            ta = cand;
+          });
+          if (ta && !ta.value) {
+            fillWizField(ta, details);
+            if (ta.value) doneDetails = true;
+          } else if (ta && ta.value === details) {
+            doneDetails = true;
+          }
+        }
+
+        if (!doneEmail && userEmail) {
+          var emInputs = queryDeepAll("input");
+          var emInp = null;
+          emInputs.forEach(function (inp) {
+            if (emInp || inp.value) return;
+            var nm = ((inp.name || "") + " " + (inp.getAttribute("aria-label") || "")).toLowerCase();
+            if (inp.type === "email" || nm.indexOf("email") !== -1) emInp = inp;
+          });
+          if (emInp) {
+            fillWizField(emInp, userEmail);
+            if (emInp.value) doneEmail = true;
+          }
+        }
+
+        if (doneRadio && doneDetails && !announcedFill) {
+          announcedFill = true;
+          clearStash();
+          try { Diag.set("lead", "Google Cloud report pre-filled (" + svc.label + ") ✓"); } catch (e) {}
+        }
+        var bodyTxt = (document.body && (document.body.innerText || document.body.textContent)) || "";
+        var hasSubmitBtn = queryDeepAll("button, input").some(function (b) {
+          if (b.closest && b.closest("#spam-avenger-banner")) return false;
+          var t = (b.textContent || b.value || "").trim();
+          return t === "Submit" && isVisible(b);
+        });
+        if (!hasSubmitBtn && /your email has been sent/i.test(bodyTxt)) {
+          clearStash();
+          Diag.setExtra(null);
+          Diag.hero({
+            lead: "Google Cloud has your report ✓",
+            sub1: "Click the verification link in Google’s confirmation email if prompted.",
+            sub2: ""
+          });
+          return true;
+        }
+        return false;
+      }
+
+      if (fillPass()) return;
+      var deadline = Date.now() + 15 * 60 * 1000;
+      var timer = setInterval(function () {
+        if (Date.now() > deadline || fillPass()) clearInterval(timer);
+      }, 500);
+    } catch (err) {
+      try { Diag.set("lead", "GCP Guide Error: " + String(err && err.message ? err.message : err)); } catch (e) {}
+    }
+  }
+
 })();
