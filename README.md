@@ -19,11 +19,11 @@ No accounts. No passwords. No configuration. Nothing is ever sent automatically 
 
 ##### Option 1: From Thunderbird Add-ons (ATN) *(recommended)*
 1. In Thunderbird, open **Tools → Add-ons and Themes** (or press `Ctrl+Shift+A` / `Cmd+Shift+A`).
-2. Search for **Spam Avenger for Thunderbird** — or visit its [Thunderbird Add-ons listing](https://thunderbird.net) *(pending initial ATN review)*.
+2. Search for **Spam Avenger for Thunderbird** — or visit its [Thunderbird Add-ons listing](https://addons.thunderbird.net/addon/spam-avenger-for-thunderbird/) *(pending initial ATN review)*.
 3. Click **Add to Thunderbird**.
 
 ##### Option 2: Manual `.xpi` or Developer Install
-1. Download the `.xpi` package from [Releases](https://github.com) (or zip the root of this repository).
+1. Download the `.xpi` package from [Releases](https://://github.com) (or zip the root of this repository).
 2. In Thunderbird, open **Tools → Add-ons and Themes**, click the **gear icon** (top-right), and select **Install Add-on From File...**.
 3. Select the `.xpi` file and approve the permissions prompt.
    * *For live local development:* Open `about:debugging` → **This Thunderbird** → **Load Temporary Add-on...** and select `manifest.json`.
@@ -95,4 +95,4 @@ Built October 2026. Free forever. If it helps you punish a spammer, that's the w
 
 #### ⭐ Rate it
 
-If Spam Avenger helps you, please leave a rating or review on [Thunderbird Add-ons](https://thunderbird.net). It helps other people find it, and word of mouth is the only advertising this add-on has.
+If Spam Avenger helps you, please leave a rating or review on [Thunderbird Add-ons](https://addons.thunderbird.net/addon/spam-avenger-for-thunderbird/). It helps other people find it, and word of mouth is the only advertising this add-on has.
