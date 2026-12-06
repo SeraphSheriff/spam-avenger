@@ -39,18 +39,38 @@
     font-weight: 600; cursor: pointer; }
   .sa-perm-btn:hover { background: #a93226; }
   .sa-perm-btn:disabled { background: #9aa0a6; cursor: default; }
+  /* v1.0.100: the all-sites grant box — rendered by
+     lib/demand.js only when this page is opened as the
+     grant page (a tab carrying ?sa-grant=hosts). In the
+     toolbar popup the slot stays empty and invisible. */
+  .sa-grant-box { background: #fef7e0; border: 1px solid #b06000;
+    border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; }
+  .sa-grant-box p { margin: 0 0 8px; }
+  .sa-grant-box.sa-perm-ok { background: #e6f4ea;
+    border-color: #1e8e3e; }
+  .sa-grant-box.sa-perm-ok p { margin: 0; }
+  .sa-grant-btn { background: #b06000; }
+  .sa-grant-btn:hover { background: #8f4d00; }
 </style>
 </head>
 <body>
   <h1>🛡️ Spam Avenger for Gmail</h1>
   <div id="sa-permission-slot"></div>
+  <div id="sa-grant-slot"></div>
+  <!-- v1.0.107 (RC13): everything below the slots is the
+       ordinary popup's content, wrapped so the grant page
+       (this page opened as a tab with ?sa-grant=hosts) can
+       drop it wholesale — lib/demand.js removes this
+       container in grant mode, leaving only the permission
+       ask. A plain popup open never touches it. -->
+  <div id="sa-popup-main">
   <p>One click traces who <i>really</i> sent a spam email and writes the abuse complaint for you.</p>
   <ol>
     <li>Open a spam email in Gmail.</li>
     <li>Click the red shield button (bottom-right).</li>
     <li>Copy the complaint — or open it pre-addressed in Gmail — and send.</li>
   </ol>
-  <p>Button colors: <span style="color:#1e8e3e">&#9679;</span> green &mdash; Spam Avenger does the work; you just review and send. <span style="color:#1a73e8">&#9679;</span> blue &mdash; needs a few steps from you, and I'll guide you through them. <span style="color:#e8710a">&#9679;</span> orange &mdash; you're on your own with this one; no guide after the click.</p>
+  <p>Button colors: <span style="color:#1e8e3e">&#9679;</span> green &mdash; an email: one click opens it in Gmail, ready to send. <span style="color:#1a73e8">&#9679;</span> blue &mdash; a form on a website: the &#8599; means it opens in a new tab. <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#1e8e3e;border:2px solid #1a73e8;vertical-align:-2px;"></span> green with a blue frame &mdash; both kinds inside: an email and a form. <span style="color:#54606a">&#9679;</span> slate &mdash; a different road: not a report, but a legal demand to have your data deleted.</p>
   <h2>Your details — for data-deletion demands</h2>
   <p>Any email in Gmail can also become a formal demand that the sender
   delete your personal data — the panel drafts it from these details,
@@ -61,6 +81,7 @@
   the only lookups are the spammer's IP (RDAP + reverse DNS).
   Free, no account, no config. Desktop Chrome, Edge, Brave and Firefox.</p>
   <p class="fine"><a href="https://github.com/SeraphSheriff/spam-avenger" target="_blank">GitHub</a></p>
+  </div>
   <script src="lib/demand.js"></script>
 </body>
 </html>

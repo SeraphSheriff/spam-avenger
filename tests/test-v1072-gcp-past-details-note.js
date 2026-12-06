@@ -40,7 +40,7 @@ const SENTENCE = "Google may offer details from your earlier " +
 
 // ---------- manifest ----------
 ok("manifest version is 1.0.73 (combined build)",
-  manifest.version === "1.0.87", "got " + manifest.version);
+  manifest.version === "1.0.88", "got " + manifest.version);
 
 // ---------- the shipped lane table (extracted verbatim) ----------
 const m = contentSrc.match(/var HYPER_FORM_HINTS = (\{[\s\S]*?\n  \});/);
@@ -66,7 +66,7 @@ ok("the sentence's source fragment is unique in content.js",
 // ---------- wiring: the intro is the action-steps note ----------
 const kitStart = contentSrc.indexOf("var formLane = null;");
 const emailStart = contentSrc.indexOf(
-  'acc.section("sf-sec-complaint", "sf-btn-green"');
+  'acc.actionRow("sf-sec-complaint",');
 const kitSeg = (kitStart !== -1 && emailStart !== -1)
   ? contentSrc.slice(kitStart, emailStart) : "";
 ok("kit segment located", kitSeg.length > 0);

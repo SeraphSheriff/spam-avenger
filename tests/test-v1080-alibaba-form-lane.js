@@ -55,7 +55,7 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest ----------
-ok("manifest: version is 1.0.80", manifest.version === "1.0.87");
+ok("manifest: version is 1.0.80", manifest.version === "1.0.88");
 ok("manifest: no reportfill wiring for alibabacloud " +
    "(the form is unwalked — kit + link only)",
   JSON.stringify(manifest).indexOf("alibabacloud") === -1 &&
@@ -290,16 +290,19 @@ ok("content: v1.0.83 \u2014 Alibaba's steps are NOT " +
    "belongs to Newfold/eNom only",
   contentSrc.indexOf("This guide is provisional") !== -1);
 ok("content: emailStays renders the email door under the " +
-   "registrar form kit (heading from the lane's label)",
+   "registrar form kit (v1.0.107/RC13: the door is a flat " +
+   "row under the kit — the 'Or email it instead' heading " +
+   "and its note went with the old in-section render)",
   contentSrc.indexOf("regFormLane.emailStays") !== -1 &&
   contentSrc.indexOf("regEmailStays") !== -1 &&
-  contentSrc.indexOf('"Or email it instead \\u2014 " + regFormLane.label') !== -1);
+  contentSrc.indexOf(
+    '"Or email it instead \\u2014 " + regFormLane.label') === -1 &&
+  contentSrc.indexOf('acc.actionRow("sf-sec-registrar",') !== -1);
 ok("content: form-only lanes keep the retired-desk " +
    "render (the emailStays conditions are additive)",
-  contentSrc.indexOf("(!regFormLane || regEmailStays) && " +
-    "a.registrarComplaint") !== -1 &&
-  contentSrc.indexOf("(!regFormLane || regEmailStays) && " +
-    "ri.registrarAbuse") !== -1);
+  contentSrc.indexOf("(!regFormLane || regEmailStays) &&") !== -1 &&
+  contentSrc.indexOf("a.registrarComplaint) {") !== -1 &&
+  contentSrc.indexOf("ri.registrarAbuse) {") !== -1);
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

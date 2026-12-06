@@ -119,7 +119,13 @@ while ((idx = src.indexOf("pasteWarnEl(", idx)) !== -1) {
   if (idx !== pasteDef.start + "function ".length) callSites.push(idx);
   idx += "pasteWarnEl(".length;
 }
-ok("four pasteWarnEl call sites", callSites.length === 4,
+ok("three pasteWarnEl call sites (v1.0.95: the payload " +
+   "domains' shared email block warns for every payload " +
+   "email lane the way the named lanes warn for theirs; " +
+   "v1.0.107/RC13: the website and registrar email lanes " +
+   "flattened — their rows' wireCompose label swap carries " +
+   "the paste signal now, so their two sites are gone)",
+  callSites.length === 3,
   "got " + callSites.length);
 ok("every call site is inside renderResult scope (definition reachable)",
   callSites.every(function (p) { return inside(p, renderResult); }));

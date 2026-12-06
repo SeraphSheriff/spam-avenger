@@ -58,13 +58,13 @@ const FACT_LINE =
   "This host takes abuse reports through its web form; the form is where a case gets opened.";
 
 // ---------- manifest ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.87",
+ok("manifest version is 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 ok("permissions unchanged: storage only",
   JSON.stringify(manifest.permissions) === JSON.stringify(["storage"]));
-ok("host permissions = the set of 17 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts, deliberate — the guide pane's pages, deliberate)",
+ok("host permissions = the set of 19 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.107's report.netcraft.com, deliberate — the guide pane's pages, deliberate)",
   Array.isArray(manifest.host_permissions) &&
-  manifest.host_permissions.length === 20);
+  manifest.host_permissions.length === 19);
 
 // ---------- the shipped azure entry (extracted verbatim) ----------
 const m = contentSrc.match(/var HYPER_FORM_HINTS = (\{[\s\S]*?\n  \});/);
@@ -94,7 +94,7 @@ ok("ovh lane unchanged: no fact, no details flag",
 // ---------- panel wiring (the kit segment) ----------
 const kitStart = contentSrc.indexOf("var formLane = null;");
 const emailStart = contentSrc.indexOf(
-  'acc.section("sf-sec-complaint", "sf-btn-green"');
+  'acc.actionRow("sf-sec-complaint",');
 const kitSeg = (kitStart !== -1 && emailStart !== -1)
   ? contentSrc.slice(kitStart, emailStart) : "";
 ok("kit segment located", kitSeg.length > 0);

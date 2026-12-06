@@ -30,11 +30,11 @@ function ok(name, cond, extra) {
   else { fail++; console.log("  FAIL " + name + (extra ? " — " + extra : "")); }
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.87",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 ok("no new permissions", JSON.stringify(manifest.permissions) ===
   JSON.stringify(["storage"]));
-ok("host permissions = the set of 20 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.88's support.aws.amazon.com + v1.0.92's abuse.cloudflare.com, deliberate — the guide pane's pages — + v1.0.94's api.github.com, for the header's update check)", manifest.host_permissions.length === 20);
+ok("host permissions = the set of 18 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.88's support.aws.amazon.com + v1.0.92's abuse.cloudflare.com, deliberate — the guide pane's pages — + v1.0.94's api.github.com, for the header's update check)", manifest.host_permissions.length === 19);
 
 // ---------- history helpers: the new lanes record + load ----------
 const bMark = "// [sa-history-helpers-begin]";
@@ -94,9 +94,9 @@ ok("unknown lane still rejected",
 ok("registrar toggle registered as badge target (public " +
    "1.0.72: els[0] — the inner button joins under parity)",
   contentSrc.indexOf('badgeTargets.registrar = { els: [rSec.toggle] }') !== -1);
-ok("website toggle registered (complaint branch; els shape " +
-   "under the parity fix)",
-  contentSrc.indexOf('badgeTargets.website = { els: [wSec.toggle] }') !== -1);
+ok("website row registered (complaint branch; v1.0.107/RC13: " +
+   "the flat row is the lane's single badge target)",
+  contentSrc.indexOf('badgeTargets.website = { el: wRow.toggle }') !== -1);
 ok("website toggle registered (form branch; els shape)",
   contentSrc.indexOf('badgeTargets.website = { els: [wFormSec.toggle] }') !== -1);
 ok("wireCompose takes a lane",
@@ -104,10 +104,14 @@ ok("wireCompose takes a lane",
 ok("wireCompose records + badges the lane on click",
   contentSrc.indexOf('recordLaunched(lane);') !== -1 &&
   contentSrc.indexOf('applyLaunchedBadge(lane, Date.now());') !== -1);
-ok("registrar compose wired with its lane",
-  contentSrc.indexOf('wireCompose(rBtn, a.registrarComplaint, "registrar")') !== -1);
-ok("website compose wired with its lane",
-  contentSrc.indexOf('wireCompose(wBtn, a.websiteComplaint, "website")') !== -1);
+ok("registrar compose wired with its lane (v1.0.107/RC13: " +
+  "on the flat row's toggle)",
+  contentSrc.indexOf('wireCompose(rRow.toggle, a.registrarComplaint,') !== -1 &&
+  contentSrc.indexOf('"registrar");') !== -1);
+ok("website compose wired with its lane (v1.0.107/RC13: " +
+  "on the flat row's toggle)",
+  contentSrc.indexOf('wireCompose(wRow.toggle, a.websiteComplaint,') !== -1 &&
+  contentSrc.indexOf('"website");') !== -1);
 ok("website form button records the website lane",
   contentSrc.indexOf('recordLaunched("website");') !== -1);
 ok("async trace render presets website/registrar badges itself " +

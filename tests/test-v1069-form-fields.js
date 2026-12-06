@@ -53,12 +53,12 @@ function ok(name, cond, extra) {
 
 // ---------- manifest: this build is 1.0.72 ----------
 ok("manifest version is 1.0.73 (combined build)",
-  manifest.version === "1.0.87", "got " + manifest.version);
+  manifest.version === "1.0.88", "got " + manifest.version);
 ok("permissions unchanged: storage only",
   JSON.stringify(manifest.permissions) === JSON.stringify(["storage"]));
-ok("host permissions = the set of 17 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts, deliberate — the guide pane's pages, deliberate)",
+ok("host permissions = the set of 19 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.107's report.netcraft.com, deliberate — the guide pane's pages, deliberate)",
   Array.isArray(manifest.host_permissions) &&
-  manifest.host_permissions.length === 20);
+  manifest.host_permissions.length === 19);
 ok("buildFormFieldEvidence is exported",
   typeof analyze.buildFormFieldEvidence === "function");
 
@@ -122,7 +122,7 @@ ok("azure declares fields since v1.0.70 (map pinned in the v1070 suite)",
 // ---------- panel wiring (the kit segment) ----------
 const kitStart = contentSrc.indexOf("var formLane = null;");
 const emailStart = contentSrc.indexOf(
-  'acc.section("sf-sec-complaint", "sf-btn-green"');
+  'acc.actionRow("sf-sec-complaint",');
 const kitSeg = (kitStart !== -1 && emailStart !== -1)
   ? contentSrc.slice(kitStart, emailStart) : "";
 ok("kit segment located", kitSeg.length > 0);
@@ -158,8 +158,14 @@ ok(".sf-btn-label spans: 9 (v1.0.70: back to 2 — the Azure " +
    "and registrar buttons gained spans under the launched-" +
    "stamp parity fix, so their badges survive the label swaps; " +
    "the link-host stamp fix adds its two buttons' spans; " +
-   "v1.0.74: the AWS email door's button carries the ninth)",
-  (contentSrc.match(/"class": "sf-btn-label"/g) || []).length === 10);
+   "v1.0.74: the AWS email door's button carries the ninth; " +
+   "v1.0.92: the Cloudflare lane's button carries the tenth; " +
+   "v1.0.95: the payload section's five buttons carry theirs " +
+   "— fifteen in total; v1.0.96: the payload platform " +
+   "block's two copy-and-open buttons carry theirs — " +
+   "seventeen in total; v1.0.97: the platform block's " +
+   "Drive button carries its own — eighteen in total; v1.0.100: the two permission Grant buttons (the walk's and the website checks') carry theirs — twenty in total; v1.0.102: the two permission Grant buttons leave the lane family for plain in-box buttons (sf-perm-btn) with plain-text labels — eighteen in total; v1.0.106: the payload Netcraft button carries its own — nineteen in total; v1.0.107: the three flattened email lanes' inner buttons (complaint, website, registrar email doors) leave, their labels riding in the rows' .sf-acc-label spans — sixteen in total)",
+  (contentSrc.match(/"class": "sf-btn-label"/g) || []).length === 16);
 
 // ---------- lib: the slices ----------
 // One spam fixture, three forms. Modeled on the real

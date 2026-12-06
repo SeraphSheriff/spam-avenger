@@ -43,7 +43,7 @@ function count(hay, needle) {
   return hay.split(needle).length - 1;
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.87",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 
 // ---------- recipientOf / analyze().recipient ----------
@@ -121,7 +121,10 @@ ok("text: a different recipient is named, never a hardcoded one",
   hintText("owner@their-domain.org").indexOf(
     "owner@their-domain.org") !== -1 &&
   hintText("owner@their-domain.org").indexOf("colorami") === -1);
-ok("text: the PID lane names it a letter",
+ok("text: the lib keeps the 'letter' variant (v1.0.108/" +
+  "RC14: the panel no longer calls it — the single top " +
+  "note speaks of the complaint — but the text builder " +
+  "still serves it)",
   hintText("mjf@colorami.com", "letter").indexOf(
     "If the letter opens under a different From address") !== -1);
 
@@ -138,24 +141,29 @@ ok("content: one hint factory, marker class sf-sendas-hint",
   count(contentSrc, "sf-sendas-hint") === 1 &&
   contentSrc.indexOf('"sf-fine sf-sendas-hint"') !== -1 &&
   contentSrc.indexOf("sendAsHintText(sendAsAddr, what)") !== -1);
-ok("content: the hint rides the four bare-call lanes " +
-   "(mail host, website host, link host, registrar) plus " +
-   "v1.0.74's fifth — the AWS email door inside the mail " +
-   "kit, an email lane like the other four",
-  count(contentSrc, "= sendAsHintEl();") === 5,
+ok("content: v1.0.108 (RC14, item 1 — Michael's RC13 " +
+   "live-test ruling) supersedes the per-lane placement: " +
+   "exactly ONE bare call remains in the panel — the " +
+   "top note (the six per-lane calls of v1.0.72–v1.0.95 " +
+   "are gone)",
+  count(contentSrc, "= sendAsHintEl();") === 1,
   "got " + count(contentSrc, "= sendAsHintEl();"));
-ok("content: the PID lane calls it with 'letter'",
-  count(contentSrc, 'sendAsHintEl("letter")') === 1);
-ok("content: each lane appends its own hint element",
-  contentSrc.indexOf("if (compSendAs) cw.appendChild(compSendAs);") !== -1 &&
-  contentSrc.indexOf("if (wSendAs) ww.appendChild(wSendAs);") !== -1 &&
-  contentSrc.indexOf("if (lSendAs) lw.appendChild(lSendAs);") !== -1 &&
-  contentSrc.indexOf("if (rSendAs) rw.appendChild(rSendAs);") !== -1 &&
-  contentSrc.indexOf("if (pidSendAs) step.appendChild(pidSendAs);") !== -1);
-ok("content: the registrar hint sits in the email-compose " +
-   "branch only (the July Name form kit opens a form)",
-  contentSrc.indexOf('wireCompose(rBtn, a.registrarComplaint, ' +
-    '"registrar");\n          var rSendAs = sendAsHintEl();') !== -1);
+ok("content: the PID lane's 'letter' call is gone too " +
+   "(the single note speaks of the complaint)",
+  count(contentSrc, 'sendAsHintEl("letter")') === 0);
+ok("content: the one note is appended to the stack at " +
+  "the factory, before any lane renders — the top of " +
+  "the lanes area, above the first lane",
+  contentSrc.indexOf("var sendAsTopNote = sendAsHintEl();") !== -1 &&
+  contentSrc.indexOf("stack.appendChild(sendAsTopNote);") !== -1 &&
+  contentSrc.indexOf("stack.appendChild(sendAsTopNote);") <
+    contentSrc.indexOf('acc.actionRow("sf-sec-complaint",') &&
+  contentSrc.indexOf("compSendAs") === -1 &&
+  contentSrc.indexOf("wSendAs") === -1 &&
+  contentSrc.indexOf("rSendAs") === -1 &&
+  contentSrc.indexOf("lSendAs") === -1 &&
+  contentSrc.indexOf("emSendAs") === -1 &&
+  contentSrc.indexOf("pidSendAs") === -1);
 ok("content: reminder only — content.js never drives the " +
    "compose's From dropdown itself",
   count(contentSrc, "From dropdown") === 0);

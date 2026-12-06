@@ -47,35 +47,51 @@ function count(hay, needle) {
   return hay.split(needle).length - 1;
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.87",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 
 // ---------- parity: registrations and pushes ----------
 ok("parity: registrar registers the els shape",
   contentSrc.indexOf(
     "badgeTargets.registrar = { els: [rSec.toggle] }") !== -1);
-ok("parity: website registers the els shape in both branches",
+ok("parity: website registers the els shape in its form branch " +
+  "(v1.0.107/RC13: the email branch is a flat row now and " +
+  "registers the single-target shape — the row itself)",
   contentSrc.indexOf(
-    "badgeTargets.website = { els: [wSec.toggle] }") !== -1 &&
+    "badgeTargets.website = { el: wRow.toggle }") !== -1 &&
   contentSrc.indexOf(
     "badgeTargets.website = { els: [wFormSec.toggle] }") !== -1);
-ok("parity: the inner buttons are pushed as second targets",
-  contentSrc.indexOf("badgeTargets.registrar.els.push(rBtn)") !== -1 &&
+ok("parity: the form buttons are pushed as second targets " +
+  "(v1.0.107/RC13: the registrar's flattened email row joins " +
+  "the els array the same way; the old inner email buttons " +
+  "are gone)",
+  contentSrc.indexOf("badgeTargets.registrar.els.push(rRow.toggle)") !== -1 &&
   contentSrc.indexOf("badgeTargets.registrar.els.push(rFormBtn)") !== -1 &&
-  contentSrc.indexOf("badgeTargets.website.els.push(wBtn)") !== -1 &&
-  contentSrc.indexOf("badgeTargets.website.els.push(wFormBtn)") !== -1);
-ok("parity: no single-target registration remains for either lane",
-  contentSrc.indexOf("badgeTargets.registrar = { el:") === -1 &&
-  contentSrc.indexOf("badgeTargets.website = { el:") === -1);
+  contentSrc.indexOf("badgeTargets.website.els.push(wFormBtn)") !== -1 &&
+  contentSrc.indexOf("badgeTargets.registrar.els.push(rBtn)") === -1 &&
+  contentSrc.indexOf("badgeTargets.website.els.push(wBtn)") === -1);
+ok("parity: the flattened email rows register single-target " +
+  "(v1.0.107/RC13 reverses the parity shape for the email " +
+  "renders only — the form renders keep the els pair)",
+  contentSrc.indexOf("badgeTargets.registrar = { el: rRow.toggle }") !== -1 &&
+  contentSrc.indexOf("badgeTargets.website = { el: wRow.toggle }") !== -1);
 ok("parity: the domain-lane buttons carry label spans (four " +
   "at the parity fix; public 1.0.72's link-host stamp fix " +
   "adds its two — six domain-lane spans, eight in total; " +
   "v1.0.74: the mail kit's AWS email-door button carries " +
-  "the ninth)",
+  "the ninth; v1.0.92: the Cloudflare lane's button the " +
+  "tenth; v1.0.95: the payload section's five buttons " +
+  "carry theirs — fifteen in total; v1.0.96: the payload " +
+  "platform block's two copy-and-open buttons carry " +
+  "theirs — seventeen in total; v1.0.97: the platform " +
+  "block's Drive button carries its own — eighteen in " +
+  "total; v1.0.100: the two permission Grant buttons " +
+  "(the walk's and the website checks') carry theirs " +
+  "— twenty in total; v1.0.102: the two permission Grant buttons leave the lane family for plain in-box buttons (sf-perm-btn) with plain-text labels — eighteen in total; v1.0.106: the payload Netcraft button carries its own — nineteen in total; v1.0.107: the three flattened email lanes' inner buttons (complaint, website, registrar email doors) leave, their labels riding in the rows' .sf-acc-label spans — sixteen in total)",
   contentSrc.indexOf("var wFormBtnLabel = ") !== -1 &&
   contentSrc.indexOf("var rFormBtnLabel = ") !== -1 &&
   contentSrc.indexOf("var lFormBtnLabel = ") !== -1 &&
-  count(contentSrc, '"class": "sf-btn-label"') === 10);
+  count(contentSrc, '"class": "sf-btn-label"') === 16);
 ok("parity: the form buttons' swaps write only their label spans",
   contentSrc.indexOf("wFormBtn.textContent") === -1 &&
   contentSrc.indexOf("rFormBtn.textContent") === -1 &&
@@ -148,19 +164,30 @@ if (H) {
 
 // ---------- paste 1: the Copy button is gone ----------
 ok("paste 1: no 'Copy the abuse address' button is ever built " +
-   "(the name survives only in the removal comment)",
-  count(contentSrc, "Copy the abuse address") === 1 &&
+   "(v1.0.107/RC13: the name is gone entirely — the removal " +
+   "comment rode in the abuse-contact block, and the whole " +
+   "email presentation flattened)",
+  count(contentSrc, "Copy the abuse address") === 0 &&
   contentSrc.indexOf('"button" }, "Copy the abuse address"') === -1);
 ok("paste 1: the rCopyBtn machinery is gone with it",
   contentSrc.indexOf("rCopyBtn") === -1);
-ok("paste 1: the registrar Abuse contact row still renders",
+ok("paste 1: the registrar Abuse contact row no longer renders " +
+  "(v1.0.107/RC13: the fact row went with the accordion; the " +
+  "address rides in the draft's To line, and in the Blocked " +
+  "note when no complaint could be built)",
   contentSrc.indexOf(
-    'rw.appendChild(mkRow("Abuse contact", ri.registrarAbuse));') !== -1);
-ok("paste 1: the registrar complaint flow is unchanged",
-  contentSrc.indexOf('"sf-registrar-compose"') !== -1 &&
+    'rw.appendChild(mkRow("Abuse contact", ri.registrarAbuse));') === -1 &&
   contentSrc.indexOf(
-    'wireCompose(rBtn, a.registrarComplaint, "registrar")') !== -1 &&
-  contentSrc.indexOf('"sf-registrar-text"') !== -1);
+    '"No pre-written complaint for this registrar "') !== -1 &&
+  contentSrc.indexOf("ri.registrarAbuse + \" is the desk \"") !== -1);
+ok("paste 1: the registrar complaint flow is the flat row's " +
+  "(v1.0.107/RC13: wireCompose owns the row's click, exactly " +
+  "as it owned the inner button's)",
+  contentSrc.indexOf('"sf-registrar-compose"') === -1 &&
+  contentSrc.indexOf('"sf-registrar-text"') === -1 &&
+  contentSrc.indexOf(
+    'wireCompose(rRow.toggle, a.registrarComplaint,') !== -1 &&
+  contentSrc.indexOf('"registrar");') !== -1);
 
 // ---------- paste 3: the stub is replace, not append ----------
 const NOTE = analyze.PASTE_NOTE;
@@ -218,33 +245,33 @@ ok("paste 2: an under-threshold complaint fits direct (no warning)",
     const plan = analyze.fitGivenComplaint("0", small);
     return !!plan && plan.mode === "direct";
   })());
-ok("paste 2: the mail lane refreshes its warning from the same fit",
-  contentSrc.indexOf("function refreshMailPasteWarn()") !== -1 &&
+ok("paste 2: the mail lane's standing warning is GONE " +
+  "(v1.0.107/RC13: it lived in the complaint accordion; the " +
+  "flat row's click still swaps its own label to the paste " +
+  "instruction when a click lands in paste mode)",
+  contentSrc.indexOf("function refreshMailPasteWarn()") === -1 &&
+  contentSrc.indexOf("mailPasteWarnEl") === -1 &&
   contentSrc.indexOf(
-    "plan = window.SpamAvenger.fitForCompose(accountIndex(), a);") !== -1 &&
-  contentSrc.indexOf("mailPasteWarnEl.textContent =") !== -1 &&
-  contentSrc.indexOf("window.SpamAvenger.PASTE_MODE_WARNING;") !== -1);
-ok("paste 2: the mail warning element renders in the complaint section",
-  contentSrc.indexOf('mailPasteWarnEl = h("p",') !== -1 &&
-  contentSrc.indexOf("cw.appendChild(mailPasteWarnEl);") !== -1 &&
-  contentSrc.indexOf("refreshMailPasteWarn();") !== -1);
-ok("paste 2: the sightings rebuild refreshes the mail warning too",
-  count(contentSrc, "refreshMailPasteWarn();") >= 2,
-  "got " + count(contentSrc, "refreshMailPasteWarn();"));
+    "plan = window.SpamAvenger.fitForCompose(") !== -1 &&
+  contentSrc.indexOf(
+    "compRow.labelEl.textContent =") !== -1);
+ok("paste 2: the lib warning text still backs the surviving lanes",
+  contentSrc.indexOf("window.SpamAvenger.PASTE_MODE_WARNING") !== -1);
 ok("paste 2: the domain lanes share one pasteWarnEl helper on the same fit",
   contentSrc.indexOf("function pasteWarnEl(complaint)") !== -1 &&
   contentSrc.indexOf(
     "plan = window.SpamAvenger.fitGivenComplaint(") !== -1 &&
   contentSrc.indexOf('plan.mode !== "paste"') !== -1);
-ok("paste 2: website, link, and registrar sections each place the warning",
-  contentSrc.indexOf("var wPaste = pasteWarnEl(a.websiteComplaint);") !== -1 &&
+ok("paste 2: only the link host section still places the warning " +
+  "(v1.0.107/RC13: the website and registrar email lanes are " +
+  "flat rows — wireCompose's label swap carries their signal; " +
+  "the payload rows keep theirs through the same helper)",
+  contentSrc.indexOf("var wPaste = pasteWarnEl(a.websiteComplaint);") === -1 &&
   contentSrc.indexOf("var lPaste = pasteWarnEl(a.linkComplaint);") !== -1 &&
-  contentSrc.indexOf("var rPaste = pasteWarnEl(a.registrarComplaint);") !== -1 &&
-  contentSrc.indexOf("if (wPaste) ww.appendChild(wPaste);") !== -1 &&
-  contentSrc.indexOf("if (lPaste) lw.appendChild(lPaste);") !== -1 &&
-  contentSrc.indexOf("if (rPaste) rw.appendChild(rPaste);") !== -1);
-ok("paste 2: exactly two sf-paste-warn render sites (mail + helper)",
-  count(contentSrc, "sf-paste-warn") === 2,
+  contentSrc.indexOf("var rPaste = pasteWarnEl(a.registrarComplaint);") === -1 &&
+  contentSrc.indexOf("if (lPaste) lw.appendChild(lPaste);") !== -1);
+ok("paste 2: exactly one sf-paste-warn render site (the helper)",
+  count(contentSrc, "sf-paste-warn") === 1,
   "got " + count(contentSrc, "sf-paste-warn"));
 
 console.log("\n" + pass + " passed, " + fail + " failed");

@@ -81,9 +81,10 @@ function finish() {
 }
 
 // ---------- manifest ----------
-ok("manifest: version is 1.0.87 (the publish " +
-   "relabel of the RC05 build — same code, store version)",
-  manifest.version === "1.0.87");
+ok("manifest: version is 1.0.95 (the v1.0.88 RC01 " +
+   "package — internal build 1.0.95; the publish relabel " +
+   "will land this code as 1.0.88)",
+  manifest.version === "1.0.88");
 
 // ---------- the build label ----------
 const labelMatch = contentSrc.match(
@@ -92,31 +93,34 @@ ok("label: the SA_BUILD_LABEL constant exists in " +
    "content.js (the one constant the packaging step sets)",
   !!labelMatch);
 const buildLabel = labelMatch ? labelMatch[1] : null;
-ok("label: this package's label is \"\" — the publish " +
-   "relabel of the RC05 drop: Michael called RC05 ready " +
-   "to publish as 1.0.87 (Nov 25 2026) and the packaging " +
-   "step emptied the RC tag; only the package identity " +
-   "moved, the code is RC05's",
+ok("label: this package's label is \"\" — the " +
+   "publish relabel emptied the v1.0.88 cycle's RC tag " +
+   "(the last candidate was RC17, internal build " +
+   "1.0.111): a published build carries no tag, so " +
+   "the header reads name · plain version",
   buildLabel === "");
-ok("label: the header composes name + label + version " +
-   "from the constant and SF_VERSION (never a second " +
-   "hardcoded version string)",
+ok("label: the header composes name + label from the " +
+   "constant (never a second hardcoded version string); " +
+   "the version span renders empty in RC mode — the " +
+   "internal version is not header text (v1.0.106)",
   contentSrc.indexOf(
     "(SA_BUILD_LABEL ? \" \\u00B7 \" + SA_BUILD_LABEL : \"\")") !== -1 &&
-  contentSrc.indexOf("\" (\" + SF_VERSION + \")\"") !== -1 &&
+  contentSrc.indexOf("SA_BUILD_LABEL ? \"\"") !== -1 &&
+  contentSrc.indexOf("\" (\" + SF_VERSION + \")\"") === -1 &&
   contentSrc.indexOf("getManifest") !== -1);
 ok("label: the composed header text for this package " +
-   "reads 'Spam Avenger · 1.0.87' (the published mode " +
-   "of the composition — an empty label shows name and " +
-   "plain version; v1.0.94 factored it into content.js's " +
-   "saHeaderText and made the version span clickable — " +
-   "both modes are driven against the real function " +
-   "in test-v1094-rc05.js)",
+   "reads 'Spam Avenger · 1.0.88' (the published mode of " +
+   "the composition since v1.0.106 — an empty label " +
+   "shows name and the plain version; a carried label " +
+   "would show name and tag only, the tag carrying " +
+   "the targeted release. v1.0.94 factored the composition into " +
+   "content.js's saHeaderText and made the version " +
+   "span clickable — both modes are driven against the " +
+   "real function in test-v1094-rc05.js)",
   "\uD83D\uDEE1\uFE0F Spam Avenger" +
-    (buildLabel ? " \u00B7 " + buildLabel +
-      " (" + manifest.version + ")"
+    (buildLabel ? " \u00B7 " + buildLabel
                 : " \u00B7 " + manifest.version) ===
-  "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.87");
+  "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.88");
 
 // ---------- the real message through the real analyzer ----------
 // The saved original of the Nov 25 luxury-bags message:

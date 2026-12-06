@@ -54,7 +54,7 @@ function ok(name, cond, extra) {
   else { fail++; console.log("  FAIL " + name + (extra ? " — " + extra : "")); }
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.87",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 
 // ---------- registrarFormLane (pure) ----------
@@ -143,9 +143,12 @@ ok("evidence: null without a registrar record",
 ok("panel: the July Name section title is the form-kit title",
   contentSrc.indexOf(
     '"Registrar report \\u2014 use their form"') !== -1);
-ok("panel: the email-lane title still stands for other registrars",
+ok("panel: the email-lane label stands for other registrars " +
+  "(v1.0.107/RC13: a flat row's label now, not a section title)",
   contentSrc.indexOf(
-    '"Registrar report \\u2014 the domain itself"') !== -1);
+    '"Registrar report \\u2014 open in Gmail, just click Send"') !== -1 &&
+  contentSrc.indexOf(
+    '"Registrar report \\u2014 the domain itself"') === -1);
 ok("panel: the registrar lane consults registrarFormLane",
   contentSrc.indexOf("window.SpamAvenger.registrarFormLane") !== -1);
 ok("panel: the evidence box carries the registrar evidence id",
@@ -159,11 +162,15 @@ ok("panel: the button label is exact",
 // the gate reduces to the original !regFormLane and the
 // email blocks stay off; the pin now checks the gate's
 // current shape.
-ok("panel: the email blocks are gated off under the form lane",
+ok("panel: the email door is gated off under the form lane " +
+  "(v1.0.107/RC13: the same gate now guards the flat row and " +
+  "its no-complaint stand-in note)",
   contentSrc.indexOf(
-    "if ((!regFormLane || regEmailStays) && ri.registrarAbuse)") !== -1 &&
+    "if ((!regFormLane || regEmailStays) &&") !== -1 &&
   contentSrc.indexOf(
-    "if ((!regFormLane || regEmailStays) && a.registrarComplaint)") !== -1);
+    "a.registrarComplaint) {") !== -1 &&
+  contentSrc.indexOf(
+    "ri.registrarAbuse) {") !== -1);
 const btnAt = contentSrc.indexOf('"sf-open-registrar-form"');
 const btnTail = btnAt === -1 ? "" : contentSrc.slice(btnAt, btnAt + 2600);
 ok("panel: the form button records the registrar lane launched",
@@ -174,8 +181,10 @@ ok("panel: the form button opens the lane's form URL",
 ok("lib: the jubao URL lives in the lib lane, not the panel",
   libSrc.indexOf("https://www.juyu.com/jubao_sy.htm") !== -1 &&
     contentSrc.indexOf("jubao") === -1);
-ok("panel: the Gmail compose button still exists for email lanes",
-  contentSrc.indexOf('"sf-registrar-compose"') !== -1);
+ok("panel: the Gmail compose button is the flat row now " +
+  "(v1.0.107/RC13: no inner compose button remains)",
+  contentSrc.indexOf('"sf-registrar-compose"') === -1 &&
+  contentSrc.indexOf('acc.actionRow("sf-sec-registrar",') !== -1);
 
 // ---------- the field guide in the kit note ----------
 // Public 1.0.72 release (internal build .73): Michael walked

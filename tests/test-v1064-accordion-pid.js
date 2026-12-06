@@ -30,7 +30,7 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.87",
+ok("manifest version is 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 ok("manifest description within Chrome's 132-char limit",
   typeof manifest.description === "string" &&
@@ -92,7 +92,10 @@ ok("sections created in the Outlook order (complaint, FTC, SB, " +
   ok("button id preserved: " + id,
     contentSrc.indexOf('id: "' + id + '"') !== -1 ||
     contentSrc.indexOf('"id": "' + id + '"') !== -1 ||
-    contentSrc.indexOf('id="' + id + '"') !== -1);
+    contentSrc.indexOf('id="' + id + '"') !== -1 ||
+    // v1.0.107 (RC13): sf-compose rides as the flat
+    // complaint row's actionRow btnId argument.
+    contentSrc.indexOf(', "' + id + '", "")') !== -1);
 });
 // The orange Copy button was REMOVED on Michael's call
 // (2026-10-28, after the buttons audit flagged it as the lead
@@ -103,13 +106,17 @@ ok("Copy complaint button is REMOVED (id, label, orange plumbing)",
   contentSrc.indexOf("sf-copy") === -1 &&
   contentSrc.indexOf("Copy complaint") === -1 &&
   contentSrc.indexOf("showOrange") === -1);
-ok("Open in Gmail is the one send path, intact",
-  contentSrc.indexOf('id: "sf-compose"') !== -1 &&
-  contentSrc.indexOf("Open in Gmail") !== -1 &&
+ok("Open in Gmail is the one send path, intact " +
+  "(v1.0.107/RC13: the flat complaint row IS the button — " +
+  "its label carries the words, its click runs fitForCompose)",
+  contentSrc.indexOf('"sf-compose", ""') !== -1 &&
+  contentSrc.indexOf(
+    "Abuse complaint \\u2014 open in Gmail, just click Send") !== -1 &&
   contentSrc.indexOf("fitForCompose") !== -1);
-ok("complaint textarea still rendered for manual copying",
-  contentSrc.indexOf('id: "sf-complaint-text"') !== -1 ||
-  contentSrc.indexOf('"sf-complaint-text"') !== -1);
+ok("complaint textarea NO LONGER rendered (v1.0.107/RC13: " +
+  "the draft preview box went with the accordion — the " +
+  "draft itself opens in the compose, unchanged)",
+  contentSrc.indexOf("sf-complaint-text") === -1);
 ok("per-section stash status lines (sf-ftc-status / sf-sb-status)",
   contentSrc.indexOf("sf-ftc-status") !== -1 &&
   contentSrc.indexOf("sf-sb-status") !== -1);

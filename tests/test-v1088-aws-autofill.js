@@ -156,7 +156,7 @@ const flatReportfill = flatten(reportfillSrc);
 
 // ---------- manifest ----------
 ok("manifest: version is 1.0.89",
-  manifest.version === "1.0.87");
+  manifest.version === "1.0.88");
 const rfEntry = (manifest.content_scripts || []).filter(
   function (cs) {
     return (cs.js || []).join(" ").indexOf("reportfill") !== -1;
@@ -1010,8 +1010,14 @@ function loadFill(doc) {
 (function () {
   const at = reportfillSrc.indexOf(
     "function fillAwsDetails(");
+  // The segment ends where the next lane's section begins
+  // (v1.0.107: the Netcraft section follows the AWS one,
+  // and its watcher legitimately clicks the form's own
+  // view switches — those clicks are not this pass's).
+  const segEnd = reportfillSrc.indexOf(
+    "/* ---------------- Netcraft report form", at);
   const seg = at === -1 ? "" :
-    reportfillSrc.slice(at);
+    reportfillSrc.slice(at, segEnd === -1 ? undefined : segEnd);
   ok("fill: the pass clicks exactly one thing — the " +
      "AWS radio; Next and Submit are never touched",
     (seg.match(/\.click\(\)/g) || []).length === 1 &&

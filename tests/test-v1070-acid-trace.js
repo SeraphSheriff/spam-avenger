@@ -66,10 +66,10 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest: no version bump, no new hosts ----------
-ok("manifest version stays 1.0.73", manifest.version === "1.0.87",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 ok("host_permissions = the set of 17 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts, deliberate — the guide pane's pages)",
-  manifest.host_permissions.length === 20,
+  manifest.host_permissions.length === 19,
   "got " + manifest.host_permissions.length);
 ok("host_permissions include rdap.org",
   manifest.host_permissions.some(function (h) {
@@ -375,10 +375,12 @@ ok("panel: trace kicked off from renderResult",
   contentSrc.indexOf("traceSenderDomain") !== -1);
 ok("panel: sections anchor above the PID toggle",
   contentSrc.indexOf("#sf-sec-pid-toggle") !== -1);
-ok("panel: website complaint textarea id",
-  contentSrc.indexOf("sf-website-text") !== -1);
-ok("panel: registrar complaint textarea id",
-  contentSrc.indexOf("sf-registrar-text") !== -1);
+ok("panel: website complaint textarea id is GONE " +
+  "(v1.0.107/RC13: the flat row replaced the draft box)",
+  contentSrc.indexOf("sf-website-text") === -1);
+ok("panel: registrar complaint textarea id is GONE " +
+  "(v1.0.107/RC13)",
+  contentSrc.indexOf("sf-registrar-text") === -1);
 ok("panel: fresh-domain tell wording present",
   contentSrc.indexOf("fresh-domain fraud tell") !== -1);
 ok("panel: SA_LANES v1.0.70 shape was the base (v1.0.71 appends " +

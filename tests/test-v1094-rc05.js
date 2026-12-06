@@ -33,9 +33,12 @@
 // (a) A published build (SA_BUILD_LABEL "") renders
 // the header as name + plain version — "Spam
 // Avenger · 1.0.87", no parentheses, no dangling
-// separator; an RC build keeps "Spam Avenger · RCnn
-// (x.y.z)". The composition is content.js's pure
-// saHeaderText, driven in both modes below.
+// separator; an RC build renders "Spam Avenger ·
+// RCnn.mm" — the tag carries the targeted release
+// and the internal version stays out of the header
+// (the RC12.88 format, v1.0.106). The composition
+// is content.js's pure saHeaderText, driven in both
+// modes below.
 // (b) The header's version span is clickable: it
 // checks the latest release of GitHub repo
 // SeraphSheriff/spam-avenger against the running
@@ -103,22 +106,22 @@ function extractFn(src, name) {
 }
 
 // ---------- package identity ----------
-ok("manifest: version is 1.0.87 (the publish " +
-   "relabel of the RC05 build — internal 1.0.94's " +
+ok("manifest: version is 1.0.88 (the publish " +
+   "relabel of the RC17 build — internal 1.0.111's " +
    "code under the store version; the relabel is " +
    "packaging, not a code change)",
-  manifest.version === "1.0.87");
+  manifest.version === "1.0.88");
 const labelMatch = contentSrc.match(
   /var SA_BUILD_LABEL = "([^"]*)";/);
 ok("label: this package's SA_BUILD_LABEL is \"\" — " +
-   "the publish relabel emptied the RC05 tag, so " +
-   "the header reads 'Spam Avenger · 1.0.87'",
+   "the publish relabel emptied the RC17 tag, so " +
+   "the header reads 'Spam Avenger · 1.0.88'",
   !!labelMatch && labelMatch[1] === "");
 ok("manifest: host_permissions carry api.github.com " +
-   "for the update check (20 in the set)",
+   "for the update check (18 in the set)",
   (manifest.host_permissions || []).indexOf(
     "https://api.github.com/*") !== -1 &&
-  manifest.host_permissions.length === 20);
+  manifest.host_permissions.length === 19);
 const rfEntry = (manifest.content_scripts || []).filter(
   function (cs) {
     return (cs.js || []).join(" ").indexOf("reportfill") !== -1;
@@ -150,13 +153,19 @@ ok("extract: the header composer, the version " +
   typeof cSandbox.saUpdateVerdict === "function" &&
   typeof cSandbox.saStoreUrl === "function");
 
-ok("header: an RC build composes name · tag (version)",
+ok("header: an RC build composes name · tag only — " +
+  "the tag carries the targeted release and the " +
+  "internal version stays out of the header " +
+  "(v1.0.106, Michael's ruling; driven here with " +
+  "this file's own RC05-era example values)",
   cSandbox.saHeaderText("RC05", "1.0.94") ===
-    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 RC05 (1.0.94)");
+    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 RC05" &&
+  cSandbox.saHeaderText("RC05", "1.0.94")
+    .indexOf("1.0.94") === -1);
 ok("header: a published build composes name · plain " +
    "version — no parentheses, no dangling separator",
-  cSandbox.saHeaderText("", "1.0.87") ===
-    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.87");
+  cSandbox.saHeaderText("", "1.0.88") ===
+    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.88");
 
 ok("compare: newer / equal / ahead, numerically " +
    "(1.0.9 < 1.0.10, never lexical)",
@@ -206,7 +215,8 @@ ok("wiring: the header renders the name and version " +
   contentSrc.indexOf("var verSpan = h(\"span\", { \"class\": \"sf-ver\",") !== -1 &&
   contentSrc.indexOf("verSpan.addEventListener(\"click\", function () {") !== -1 &&
   contentSrc.indexOf("runUpdateCheck(updateLine);") !== -1 &&
-  contentSrc.indexOf("SA_BUILD_LABEL ? \" (\" + SF_VERSION + \")\"") !== -1 &&
+  contentSrc.indexOf("SA_BUILD_LABEL ? \"\"") !== -1 &&
+  contentSrc.indexOf("SA_BUILD_LABEL ? \" (\" + SF_VERSION + \")\"") === -1 &&
   contentSrc.indexOf(": \" \\u00B7 \" + SF_VERSION);") !== -1);
 ok("wiring: the check fetches the repo's latest " +
    "release and reports through saUpdateVerdict",
@@ -621,9 +631,20 @@ function loadFill(doc) {
   const p = L.api.plan(stash);
   L.api.watch(p);
   L.tick(); L.tick();
-  ok("missing box: the pane leads with the " +
-     "logs-or-evidence blocker and the URLs fill " +
-     "still landed",
+  // v1.0.108 (RC14): a missing box is no longer declared
+  // at tick two — the form shows no evidence boxes until
+  // the user picks the report category, so "notfound"
+  // settles only after a 15-second grace (30 ticks).
+  // The URLs fill lands at once; the blocker waits.
+  ok("missing box: two ticks in, the URLs fill has " +
+     "landed but no blocker line has been declared " +
+     "(RC14's category-pick grace)",
+    f.urls.value === p.urlsText &&
+    L.lines.lead === undefined);
+  for (let i = 0; i < 30; i++) L.tick();
+  ok("missing box: after the grace the pane leads " +
+     "with the logs-or-evidence blocker and the URLs " +
+     "fill still stands",
     L.lines.lead.indexOf("couldn't find the form's " +
       "logs-or-evidence box") !== -1 &&
     f.urls.value === p.urlsText);

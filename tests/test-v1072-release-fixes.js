@@ -60,7 +60,7 @@ function count(hay, needle) {
 // ---------- version discipline ----------
 ok("manifest version STAYS 1.0.72 (the fixed build IS the " +
    "first public 1.0.72)",
-  manifest.version === "1.0.87", manifest.version);
+  manifest.version === "1.0.88", manifest.version);
 
 // ---------- fix 1: the info-only sections are gone ----------
 ok("no wInfoSec anywhere (website info section deleted)",
@@ -72,9 +72,11 @@ ok("the shared info note is gone with the sections",
 ok("exactly ONE blue sf-sec-website section remains — the " +
    "form lane (the info lane was the second)",
   count(contentSrc, 'acc.section("sf-sec-website", "sf-btn-blue"') === 1);
-ok("exactly ONE green sf-sec-website section — the ready-to-" +
-   "send complaint lane, unchanged",
-  count(contentSrc, 'acc.section("sf-sec-website", "sf-btn-green"') === 1);
+ok("NO green sf-sec-website section remains (v1.0.107/RC13: " +
+   "the ready-to-send complaint lane is a flat green row) — " +
+   "and exactly one flat website row stands in its place",
+  count(contentSrc, 'acc.section("sf-sec-website", "sf-btn-green"') === 0 &&
+  count(contentSrc, 'acc.actionRow("sf-sec-website",') === 1);
 ok("exactly TWO blue sf-sec-linkhost sections — the " +
    "form lane and v1.0.92's Cloudflare lane",
   count(contentSrc, 'acc.section("sf-sec-linkhost", "sf-btn-blue"') === 2);
@@ -145,10 +147,11 @@ ok("host rows stay conditional (only when not \"unknown\"), " +
   traceSlice.indexOf("if (lh.org)") !== -1);
 
 // ---------- fix 1: the legend never promised the info lanes ----------
-ok("legend guarantees unchanged (FTC blue / Safe Browsing + " +
-   "Forward green always render, so both entries always hold)",
+ok("legend guarantees unchanged (FTC + Safe Browsing blue / " +
+   "Forward green always render, so both entries always hold; " +
+   "the blue line states the RC11 grammar since v1.0.106)",
   contentSrc.indexOf("showGreen = true;\n    showBlue = true;") !== -1 &&
-  contentSrc.indexOf(" blue \\u2014 needs a few steps from you, and I'll guide you through them.") !== -1);
+  contentSrc.indexOf(" blue \\u2014 a form on a website: the \\u2197 means it opens in a new tab.") !== -1);
 ok("the trace sections never fed the legend flags (removing " +
    "the info lanes cannot leave the legend claiming a blue " +
    "that is not on screen)",

@@ -102,7 +102,7 @@ const flatReport = flatten(reportfillSrc);
 ok("manifest: version is 1.0.87 (the publish relabel of " +
   "the RC05 build — bumped to internal 1.0.94 for RC05, " +
   "published as 1.0.87; the lane itself landed in 1.0.92)",
-  manifest.version === "1.0.87");
+  manifest.version === "1.0.88");
 const rfEntry = (manifest.content_scripts || []).filter(
   function (cs) {
     return (cs.js || []).join(" ").indexOf("reportfill") !== -1;

@@ -115,11 +115,13 @@ never about you:
   Gmail and read the headers of the message you choose to analyze.
 - **Host access to the RDAP and DNS endpoints above** — required for
   the IP-ownership and domain-registration lookups described above.
-- **Host access to websites generally** — required for the website
-  checks described above: the panel can only tell whether a spam or
+- **Host access to websites generally** — optional, and asked for
+  only when you use the redirect walk or the website checks
+  described above: the panel can only tell whether a spam or
   phishing domain has a live site (and who hosts the page a message
   links to) by fetching that site's home page, and the domains
-  involved are, by definition, arbitrary.
+  involved are, by definition, arbitrary. Nothing else in the
+  extension uses it, and every other feature works without it.
 - **Storage** — required to hold the case details locally, in your
   browser only, so the FTC and Google Safe Browsing report forms can
   be pre-filled as described above; and to keep the name, email, ZIP,

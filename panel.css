@@ -124,6 +124,19 @@
   padding: 8px 10px;
   margin: 8px 0;
 }
+/* v1.0.95: the Payload domains section's per-domain rows —
+   one block per domain, separated by a hairline, the domain
+   itself leading in the panel's own voice. */
+#spam-avenger-panel .sf-payload-row {
+  border-top: 1px solid #dadce0;
+  margin-top: 10px;
+  padding-top: 10px;
+}
+#spam-avenger-panel .sf-payload-domain {
+  font-size: 13px;
+  margin: 0 0 4px;
+  word-break: break-all;
+}
 /* v1.0.72: the repeat-offender note sits at the very top of
    the stack — same calm blue as a note, with a firmer left
    edge so it reads as a heads-up, not boilerplate. */
@@ -136,6 +149,36 @@
   border-radius: 8px;
   padding: 8px 10px;
   margin: 8px 0;
+}
+/* v1.0.102: the one-box permission asks (the website
+   check in the Blocked lanes group, the walk's declined
+   state) — a single component holding the note and its
+   grant button, so the two can never read as separate
+   pieces. The box wears the note's calm blue; the button
+   inside it is plain chrome (white, hairline border,
+   dark text) — deliberately NOT a lane color, because
+   granting is not a report lane. */
+#spam-avenger-panel .sf-perm-box {
+  background: #e8f0fe;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+#spam-avenger-panel .sf-perm-note { margin: 0 0 8px; }
+#spam-avenger-panel .sf-perm-btn {
+  background: #fff;
+  color: #202124;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#spam-avenger-panel .sf-perm-btn:hover { background: #f1f3f4; }
+#spam-avenger-panel .sf-perm-btn:disabled {
+  color: #80868b;
+  cursor: default;
 }
 /* Public 1.0.72: the Blocked lanes group at the bottom of
    the stack — the labeled stand-in notes of every blocked
@@ -154,6 +197,20 @@
   font-weight: 700;
   margin: 0 0 2px;
 }
+/* v1.0.103: the Blocked lanes group is an accordion —
+   the heading rides inside a quiet disclosure toggle
+   (the legend toggle's chrome: muted text, no fill; it
+   is not a lane, so no lane color), and the notes wait
+   in the body below it, collapsed until clicked. */
+#spam-avenger-panel .sf-blocked-toggle {
+  display: flex; align-items: center; gap: 6px;
+  background: none; border: none; padding: 0;
+  cursor: pointer; text-align: left;
+}
+#spam-avenger-panel .sf-blocked-toggle .sf-blocked-heading {
+  margin: 0;
+}
+#spam-avenger-panel .sf-blocked-body { margin-top: 2px; }
 #spam-avenger-panel .sf-flags ul { margin: 4px 0 4px 18px; padding: 0; }
 #spam-avenger-panel .sf-flags li { margin: 3px 0; }
 #spam-avenger-panel .sf-complaint textarea {
@@ -265,6 +322,33 @@
   color: #fff;
 }
 #spam-avenger-panel .sf-actions button.sf-btn-blue:hover { background: #1765cc; }
+/* v1.0.105 (RC11): neutral — neither lane color. The
+   walk button wears it: walking the redirects sends no
+   email and opens no form, so under the color grammar
+   it may wear neither green nor blue. Plain chrome in
+   the permission buttons' family (white, hairline
+   border, dark text); the border needs the fuller
+   selector — the .sf-actions base rule strips it. */
+#spam-avenger-panel .sf-actions button.sf-btn-neutral {
+  background: #fff;
+  color: #202124;
+  border: 1px solid #dadce0;
+}
+#spam-avenger-panel .sf-actions button.sf-btn-neutral:hover { background: #f1f3f4; }
+#spam-avenger-panel .sf-actions button.sf-btn-neutral:disabled {
+  color: #80868b; cursor: default;
+}
+/* v1.0.101: slate — the PID lane's own color. It is not a
+   report lane (it drafts a statutory data-deletion
+   demand), so it leaves the blue family. A full-strength
+   blue-gray (#54606a), saturated like the green/blue it
+   sits beside, white text, full opacity — deliberate,
+   never the pale gray that reads as disabled. */
+#spam-avenger-panel .sf-actions button.sf-btn-slate {
+  background: #54606a;
+  color: #fff;
+}
+#spam-avenger-panel .sf-actions button.sf-btn-slate:hover { background: #45515a; }
 #spam-avenger-panel .sf-actions button.sf-btn-orange {
   background: #a84a08;
   color: #fff;
@@ -348,6 +432,36 @@
 #spam-avenger-panel button.sf-acc-toggle.sf-btn-blue:hover {
   background: #1765cc;
 }
+/* v1.0.105 (RC11): the mixed accordion — a section whose
+   contents span both lane kinds wears the green fill
+   framed in blue: a 9px solid #1a73e8 border (Michael's
+   picked weight, Dec 5 2026 — wide enough that the frame
+   reads as half the message, never as trim). The base
+   toggle rule already sets box-sizing: border-box; it is
+   restated here so the frame can never change the bar's
+   outer size. Painted by saPaintSectionToggle from the
+   panel's rendered contents (content.js). */
+#spam-avenger-panel button.sf-acc-toggle.sf-acc-mixed {
+  border: 9px solid #1a73e8;
+  box-sizing: border-box;
+}
+/* v1.0.101: the PID section toggle in slate (see the
+   .sf-actions slate note above) — same hexes, so the
+   legend stays true for both button families. */
+#spam-avenger-panel button.sf-acc-toggle.sf-btn-slate {
+  background: #54606a; color: #fff;
+}
+#spam-avenger-panel button.sf-acc-toggle.sf-btn-slate:hover {
+  background: #45515a;
+}
+/* v1.0.101: the hairline above the PID lane, setting it
+   apart from the report lanes. Same rule as the Blocked
+   lanes group's .sf-blocked-rule. */
+#spam-avenger-panel .sf-pid-divider {
+  border: none;
+  border-top: 1px solid #dadce0;
+  margin: 10px 0 8px;
+}
 #spam-avenger-panel .sf-acc-caret { font-size: 11px; }
 /* v1.0.66-test2: the launched-action badge. A small bold pill
    appended by content.js (span.sf-done-badge) to a lane's outer
@@ -381,7 +495,42 @@
 }
 #spam-avenger-panel .sf-dot-green { color: #1e8e3e; }
 #spam-avenger-panel .sf-dot-blue { color: #1a73e8; }
+/* v1.0.105 (RC11): the legend's marker for the mixed
+   header — not a dot but a chip: a small green square in
+   a blue frame, the header's own dress at legend scale
+   (the 9px frame shrinks to 3px here; the shape carries
+   the meaning). Rendered empty by content.js. */
+#spam-avenger-panel .sf-dot-mixed {
+  display: inline-block;
+  width: 7px; height: 7px;
+  background: #1e8e3e;
+  border: 3px solid #1a73e8;
+  border-radius: 2px;
+}
+/* v1.0.101: the legend's slate dot, in the button's hex. */
+#spam-avenger-panel .sf-dot-slate { color: #54606a; }
 #spam-avenger-panel .sf-dot-orange { color: #a84a08; }
+
+/* v1.0.101: the legend is collapsible behind a small
+   "Button colors" disclosure header (content.js builds
+   .sf-legend-wrap > .sf-legend-toggle + .sf-legend).
+   The wrap carries the outer spacing the legend <p>
+   used to carry; the <p>'s own margin is zeroed inside
+   the wrap so the gap lives in one place. The toggle is
+   deliberately quiet chrome — muted text, no fill — it
+   is a show/hide control, not an action. */
+#spam-avenger-panel .sf-legend-wrap {
+  margin: 10px 0 6px;
+}
+#spam-avenger-panel .sf-legend-toggle {
+  display: flex; align-items: center; gap: 6px;
+  background: none; border: none; padding: 0;
+  font-size: 12px; font-weight: 600; color: #5f6368;
+  cursor: pointer;
+}
+#spam-avenger-panel .sf-legend-wrap .sf-legend {
+  margin: 4px 0 0;
+}
 
 /* v1.0.49: "Your data in their hands" — the data-deletion demand
    section (lib/demand.js). The Draft button is green because the

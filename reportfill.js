@@ -669,6 +669,11 @@
     Diag.setHeader("Spam Avenger Guide");
   }
 
+  // v1.0.107: same on Netcraft's report form.
+  if (isNetcraftHost()) {
+    Diag.setHeader("Spam Avenger Guide");
+  }
+
   if (typeof chrome === "undefined" || !chrome.storage ||
       !chrome.storage.local) {
     Diag.debug("stash: READ ERROR: chrome.storage API unavailable " +
@@ -688,45 +693,25 @@
   // the v1.0.78 tests.
   var SA_USER_EMAIL_KEY = "sa_user_email";
 
-  chrome.storage.local.get("pendingReport", function (res) {
-    if (chrome.runtime && chrome.runtime.lastError) {
-      Diag.debug("stash: READ ERROR: " +
-        (chrome.runtime.lastError.message || "unknown error"));
-      Diag.set("lead", "\u26A0 I couldn't read your saved report " +
-        "data.");
-      return;
-    }
-    // v1.0.79: on the GoDaddy portal, a confirmation already
-    // on screen outranks everything below — no "no stash" or
-    // "stale stash" line may overwrite the hero, and no fill
-    // may start. The hero watch owns the pane; return.
-    if (location.hostname === "legalportal.godaddy.com" &&
-        godaddyConfirmation(godaddyPageText()).confirmed) {
-      Diag.debug("stash: GoDaddy confirmation already on " +
-        "screen \u2014 hero watch owns the pane");
-      watchGoDaddyHero();
-      return;
-    }
-    var stash = res && res.pendingReport;
-    if (!stash) {
-      Diag.debug("stash: none in storage");
-      Diag.set("lead", "Open a phishing email in Gmail and click " +
-        "one of the report buttons — I'll fill this form in for " +
-        "you.");
-      return;
-    }
+  // v1.0.108 (RC14, item 4): the stash read is no longer
+  // one-shot. The panel writes the stash and opens the
+  // form tab in one motion, and the tab's first read can
+  // still land before the write is visible (the panel's
+  // own 800ms safety net opens the tab even when the
+  // storage callback hasn't fired) — the guide then
+  // stood down over a form the user expected it to fill.
+  // Now: a fresh stash dispatches at once, as before; no
+  // stash (or only a stale one) starts watchForStash,
+  // which re-checks every second for up to two minutes
+  // before the pane gives the standing instructions.
+  var stashDispatched = false;
+  var sawStaleStash = false;
+  function dispatchStash(stash) {
+    if (stashDispatched) return;
+    stashDispatched = true;
     var ageS = stash.savedAt
       ? Math.max(0, Math.round((Date.now() - stash.savedAt) / 1000))
       : -1;
-    if (!stash.savedAt || Date.now() - stash.savedAt > MAX_AGE_MS) {
-      Diag.debug("stash: STALE (age " +
-        (ageS < 0 ? "?" : ageS) + "s)");
-      Diag.set("lead", "That saved report was too old to use. Go " +
-        "back to the email in Gmail and click the report button " +
-        "again.");
-      clearStash();
-      return;
-    }
     // v1.0.32: a stash with ZERO links is valid, not "none found".
     // Older builds stored urls: [] whenever analyze() couldn't see
     // into the message's MIME parts, and this gate then reported
@@ -797,7 +782,107 @@
       // FTC's and GoDaddy's.
       Diag.setHeader("Spam Avenger Guide");
       guideCloudflare(stash);
+    } else if (isNetcraftHost()) {
+      // v1.0.107: Netcraft's report form gets the guide
+      // pane — the two view switches flipped on, the
+      // evidence pasted into the URLs box, the email
+      // box and the submit button left to the user.
+      // The Guide header was set at load, above.
+      guideNetcraft(stash);
     }
+  }
+
+  // One stash read's verdict: the GoDaddy confirmation
+  // outranks everything (v1.0.79 — no "no stash" line may
+  // overwrite the hero, and no fill may start); a fresh
+  // stash dispatches; none — or only a stale one, cleared
+  // on sight — hands over to the poll.
+  function handleStashRead(res) {
+    if (location.hostname === "legalportal.godaddy.com" &&
+        godaddyConfirmation(godaddyPageText()).confirmed) {
+      Diag.debug("stash: GoDaddy confirmation already on " +
+        "screen \u2014 hero watch owns the pane");
+      watchGoDaddyHero();
+      return;
+    }
+    var stash = res && res.pendingReport;
+    if (!stash) {
+      Diag.debug("stash: none in storage");
+      watchForStash();
+      return;
+    }
+    if (!stash.savedAt ||
+        Date.now() - stash.savedAt > MAX_AGE_MS) {
+      var ageS = stash.savedAt
+        ? Math.max(0, Math.round(
+            (Date.now() - stash.savedAt) / 1000))
+        : -1;
+      Diag.debug("stash: STALE (age " +
+        (ageS < 0 ? "?" : ageS) + "s)");
+      sawStaleStash = true;
+      clearStash();
+      watchForStash();
+      return;
+    }
+    dispatchStash(stash);
+  }
+
+  // The poll: re-read every second for up to two minutes
+  // (the Thunderbird port's watchForStash discipline,
+  // ported on Michael's RC13 live-test report). Each
+  // read goes through handleStashRead, so a fresh write
+  // dispatches the moment it lands and a stale one never
+  // dispatches at all. When the window closes, the pane
+  // says which case it was: a stale stash gets the
+  // too-old line, no stash at all gets the standing
+  // instructions — the same two lines the one-shot read
+  // used to print immediately.
+  var stashPollTimer = null;
+  function watchForStash() {
+    if (stashDispatched || stashPollTimer) return;
+    Diag.set("lead", "Waiting for the report from " +
+      "Gmail \u2014 if you opened this form from Spam " +
+      "Avenger, it lands in a moment.");
+    Diag.debug("stash: polling for a late write " +
+      "(1s interval, 2 minute window)");
+    var deadline = Date.now() + 2 * 60 * 1000;
+    stashPollTimer = setInterval(function () {
+      if (stashDispatched || Date.now() > deadline) {
+        clearInterval(stashPollTimer);
+        stashPollTimer = null;
+        if (!stashDispatched) {
+          Diag.debug("stash: poll window closed with " +
+            "no fresh stash");
+          Diag.set("lead", sawStaleStash
+            ? "That saved report was too old to use. " +
+              "Go back to the email in Gmail and click " +
+              "the report button again."
+            : "Open a phishing email in Gmail and " +
+              "click one of the report buttons \u2014 " +
+              "I'll fill this form in for you.");
+        }
+        return;
+      }
+      try {
+        chrome.storage.local.get("pendingReport",
+          function (res) {
+            if (chrome.runtime &&
+                chrome.runtime.lastError) return;
+            handleStashRead(res);
+          });
+      } catch (e) {}
+    }, 1000);
+  }
+
+  chrome.storage.local.get("pendingReport", function (res) {
+    if (chrome.runtime && chrome.runtime.lastError) {
+      Diag.debug("stash: READ ERROR: " +
+        (chrome.runtime.lastError.message || "unknown error"));
+      Diag.set("lead", "\u26A0 I couldn't read your saved report " +
+        "data.");
+      return;
+    }
+    handleStashRead(res);
   });
 
   function clearStash() {
@@ -1800,11 +1885,42 @@
    * takes: ISO for a type=date input, US for a text input.
    * An absent or unparseable date yields null and the box
    * is left alone — the filler never guesses a date. */
+  // v1.0.109 (RC15, item 4): the same cleaning the
+  // lib's brand derivation applies (fromDisplayName +
+  // cleanBrandName in lib/analyze.js, mirrored here —
+  // this script runs where the lib isn't loaded). The
+  // display name is cut out of its lure tail: a leading
+  // quoted string is the name, the segment before any
+  // pipe, and nothing from the first domain-shaped
+  // token on. The Dec 5 2026 live case — "Anthem Blue
+  // Cross | colorami.com - Eft Settlement" — claimed
+  // the whole glued string before this; it claims
+  // "Anthem Blue Cross" now. A name that was all lure
+  // names nobody and yields "".
+  function claimedDisplayName(from) {
+    var s = String(from || "");
+    var qm = s.match(/^\s*"([^"]+)"\s*(?:<[^>]+>\s*)?$/);
+    if (qm) return qm[1];
+    var ql = s.match(/^\s*"([^"]+)"[^<]*<[^>]+>\s*$/);
+    if (ql) return ql[1];
+    var um = s.match(/^\s*([^"<@]+?)\s*<[^>]+>\s*$/);
+    if (um) return um[1];
+    return null;
+  }
+  function claimedCleanName(name) {
+    var n = String(name || "").replace(/\s+/g, " ").trim();
+    var pipe = n.indexOf("|");
+    if (pipe !== -1) n = n.slice(0, pipe).trim();
+    var dm = n.match(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/i);
+    if (dm) n = n.slice(0, dm.index).trim();
+    n = n.replace(/[\s\-–—:;,.]+$/, "").trim();
+    if (!n || n.indexOf("@") !== -1) return null;
+    return n;
+  }
   function claimedCompany(stash) {
-    var from = String((stash && stash.from) || "");
-    var m = from.match(/^\s*"?([^"<@]+?)"?\s*<[^>]+>\s*$/);
-    if (!m) return "";
-    var name = m[1].replace(/\s+/g, " ").trim();
+    var name = claimedCleanName(
+      claimedDisplayName(String((stash && stash.from) || "")));
+    if (!name) return "";
     if (name.length < 2 || name.length > 60) return "";
     return name;
   }
@@ -5909,6 +6025,458 @@
     }
   }
 
+  /* ---------------- Netcraft report form ---------------- */
+
+  // v1.0.107 (RC13): the Netcraft lane (Michael's ruling,
+  // Dec 5 2026). RC12's payload Netcraft button copied the
+  // evidence and opened Netcraft's public report form —
+  // but nothing met the user there. The button now also
+  // stashes the evidence (the Cloudflare discipline), and
+  // this guide pane walks the form.
+  //
+  // The form's shape is from the owner's own screenshots
+  // of the live form (Dec 5 2026): the page "Report a
+  // suspicious site" carries two switches at the top —
+  // "Extract URLs" and "Report in bulk". With both on, a
+  // large text box appears, "The text containing URLs:",
+  // beside a .txt upload dropzone. A "With Email" switch
+  // (on by default) reveals "Your email address", with
+  // Netcraft's note that it emails the submission's
+  // results there. An "Add further details" switch and
+  // the "Report Malicious URL" submit button complete
+  // the page.
+  //
+  // The guide's job is narrow: paste the stashed
+  // evidence into the URLs box. The switches that
+  // reveal the box are the USER's to flip — v1.0.109
+  // (RC15, item 3; Michael's RC14 live test): the form
+  // fills the moment "Extract URLs" is clicked, so the
+  // guide's lead line asks for that click and the
+  // watcher waits for the box to appear, then pastes.
+  // (RC13/RC14 flipped the switches itself; the live
+  // test showed the flip was never the missing piece —
+  // and a guide that drives the form's own controls
+  // for no gain is one surprise too many.) If the box
+  // is already showing when the guide arrives, the
+  // paste lands without any click. The email box is
+  // NEVER filled — it is the user's choice whether
+  // Netcraft emails them its verdict — no reporter
+  // details are ever filled, and the submit button is
+  // never clicked. Every outcome is judged from the
+  // LIVE page, like every lane; if the form's live
+  // shape differs from the walked one and the box
+  // never appears, the pane degrades to hand
+  // instructions instead of failing silently.
+
+  function isNetcraftHost() {
+    return location.hostname === "report.netcraft.com";
+  }
+
+  // The plan: everything the guide and the fill need,
+  // sliced out of the stash the panel's Netcraft leg
+  // saved. Pure — the tests drive it directly.
+  function netcraftPlan(stash) {
+    var nc = (stash && stash.netcraft) || {};
+    return {
+      from: (stash && stash.from) || "",
+      subject: (stash && stash.subject) || "",
+      url: String(nc.url || ""),
+      domain: String(nc.domain || ""),
+      evidence: String(nc.evidence || "")
+    };
+  }
+
+  // The guide's lines, in reading order: what this form
+  // is, what Spam Avenger does on it, what stays the
+  // user's. Pure — the tests drive it directly.
+  function netcraftGuideLines(plan) {
+    var L = [];
+    L.push("This is Netcraft's public report form. " +
+      "Netcraft blocks reported phish in the feeds it " +
+      "licenses to browsers and antivirus, and pursues " +
+      "the takedown with the host and registrar " +
+      "itself.");
+    L.push("You flip the form's \u201CExtract " +
+      "URLs\u201D switch on — Spam Avenger never " +
+      "touches the form's switches. The moment the " +
+      "\u201CThe text containing URLs:\u201D box " +
+      "appears, Spam Avenger pastes your report text " +
+      "into it. (\u201CReport in bulk\u201D reveals " +
+      "the same box; either switch brings it up.) " +
+      "Netcraft pulls the address out of the pasted " +
+      "text on its own — you don't need to pick the " +
+      "URL out yourself.");
+    L.push("\u201CAdd further details\u201D is " +
+      "optional — the report text already carries " +
+      "the facts.");
+    L.push("The email box is YOUR choice: Netcraft " +
+      "emails the results of your submission to the " +
+      "address there. Spam Avenger never fills it in, " +
+      "and never fills in any reporter details.");
+    L.push("You click \u201CReport Malicious " +
+      "URL\u201D yourself when you're ready — Spam " +
+      "Avenger never submits the form.");
+    return L;
+  }
+
+  // A collapsed guide section in the pane's extra
+  // region (the guide-accordion shape): a summary line
+  // over a body the user opens when they want it.
+  function ncDetailsSection(summaryText) {
+    var d = document.createElement("details");
+    var s = document.createElement("summary");
+    s.textContent = summaryText;
+    s.style.cssText = "cursor:pointer;" +
+      "font-weight:700;margin:8px 0 4px;";
+    d.appendChild(s);
+    return d;
+  }
+
+  // The pane's extra region: three collapsed sections —
+  // what Spam Avenger filled (its body is LIVE: the
+  // watcher rewrites it as outcomes settle, through the
+  // node reference it keeps in `els`), about this form,
+  // and the report text with a Copy button (the
+  // fallback for anything the fill couldn't land).
+  function buildNetcraftExtra(plan, els) {
+    var wrap = document.createElement("div");
+    var filledSec = ncDetailsSection(
+      "What Spam Avenger filled");
+    var filledBody = document.createElement("div");
+    filledBody.textContent = "Working on the form\u2026";
+    filledSec.appendChild(filledBody);
+    wrap.appendChild(filledSec);
+    if (els) els.filledBody = filledBody;
+    var aboutSec = ncDetailsSection("About this form");
+    netcraftGuideLines(plan).forEach(function (line) {
+      var p = document.createElement("div");
+      p.textContent = line;
+      aboutSec.appendChild(p);
+    });
+    wrap.appendChild(aboutSec);
+    if (plan.evidence) {
+      var textSec = ncDetailsSection("Report text");
+      var cap = document.createElement("div");
+      cap.style.cssText = "margin:0 0 4px;";
+      cap.textContent = "The report text (the " +
+        "evidence, if a box needs it pasted by hand):";
+      textSec.appendChild(cap);
+      var ta = document.createElement("textarea");
+      ta.readOnly = true;
+      ta.value = plan.evidence;
+      ta.style.cssText = "width:100%;height:90px;" +
+        "box-sizing:border-box;font:11px/1.4 monospace;";
+      textSec.appendChild(ta);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "Copy the report text";
+      btn.style.cssText = "margin-top:6px;padding:6px " +
+        "12px;font:600 13px sans-serif;cursor:pointer;";
+      btn.addEventListener("click", function () {
+        function done() {
+          btn.textContent = "Copied \u2713";
+          setTimeout(function () {
+            btn.textContent = "Copy the report text";
+          }, 2500);
+        }
+        try { ta.focus(); ta.select(); } catch (e) {}
+        var okCopy = false;
+        try {
+          okCopy = document.execCommand("copy");
+        } catch (e) {}
+        if (okCopy) { done(); return; }
+        if (navigator.clipboard &&
+            navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(ta.value)
+            .then(done, function () {});
+        }
+      });
+      textSec.appendChild(btn);
+      wrap.appendChild(textSec);
+    }
+    return wrap;
+  }
+
+  // v1.0.109 (RC15, item 3): the switch finders that
+  // stood here (ncFindToggle / ncToggleOn /
+  // ncFlipToggle) are gone with the flipping itself —
+  // the watcher waits for the box the user's own
+  // click reveals and never goes looking for the
+  // form's switches again.
+
+  // The bulk text box, "The text containing URLs:",
+  // found by its label among the form's textareas
+  // (textareas only — the evidence is many lines and
+  // must never land in a single-line input). The
+  // fallback takes the first visible writable textarea
+  // whose label doesn't name the details box — in bulk
+  // mode this box is the form's one big text area, and
+  // a mislabelled details box must never receive the
+  // evidence.
+  function ncFindTextBox() {
+    var els = document.querySelectorAll("textarea");
+    var fallback = null;
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!isVisible(el) || el.disabled || el.readOnly) {
+        continue;
+      }
+      var label = controlLabel(el);
+      if (/text containing urls/i.test(label)) return el;
+      if (!fallback && !/detail/i.test(label)) {
+        fallback = el;
+      }
+    }
+    return fallback;
+  }
+
+  // The box's outcome, judged from the LIVE page like
+  // every lane: "filled" only when the live box holds
+  // our text (probed on the row's page URL, which the
+  // evidence text carries at its head); "user" when it
+  // holds something that isn't ours (never
+  // overwritten); "empty" when it's there and empty;
+  // "notfound" when the form shows no such box.
+  function ncLiveOutcome(plan) {
+    var el = ncFindTextBox();
+    if (!el) return "notfound";
+    var v = String(el.value || "");
+    if (!v.trim()) return "empty";
+    if (!plan.url) return "user";
+    return v.indexOf(plan.url) !== -1 ? "filled" : "user";
+  }
+
+  // The pane's lines for a settled outcome. Pure — the
+  // tests drive it directly. `filledText` is the body
+  // of the pane's "What Spam Avenger filled" section.
+  function netcraftOutcomeLines(plan, outcome) {
+    var tail = "The email box and the \u201CReport " +
+      "Malicious URL\u201D button are yours — Spam " +
+      "Avenger never fills the one or clicks the other.";
+    if (outcome === "notfound") {
+      return {
+        lead: "The form's URLs box never appeared, " +
+          "so there was nowhere to paste your report. " +
+          "Click \u201CExtract URLs\u201D at the " +
+          "top of the form \u2014 the box \u201CThe " +
+          "text containing URLs:\u201D appears \u2014 " +
+          "and paste the report text from the Report " +
+          "text section below into it.",
+        sub1: tail,
+        sub2: "",
+        filledText: "Nothing was filled: the form's " +
+          "URLs box never appeared during the watch. " +
+          "Spam Avenger doesn't flip the form's " +
+          "switches \u2014 the box follows your click " +
+          "on \u201CExtract URLs\u201D. The hand " +
+          "steps are in the line above; the report " +
+          "text is in the Report text section below."
+      };
+    }
+    if (outcome === "user") {
+      return {
+        lead: "The form's text box already holds " +
+          "your words — I left them exactly as they " +
+          "are.",
+        sub1: tail,
+        sub2: "",
+        filledText: "The form's text box already held " +
+          "text that isn't Spam Avenger's — it was " +
+          "left exactly as it was. The report text " +
+          "is in the Report text section below if " +
+          "you want it."
+      };
+    }
+    return {
+      lead: "I pasted your report text into the " +
+        "form's URLs box — Netcraft pulls the " +
+        "address out of it on its own.",
+      sub1: tail,
+      sub2: "",
+      filledText: "The report text is in the form's " +
+        "\u201CThe text containing URLs:\u201D box " +
+        "\u2014 the box your click on \u201C" +
+        "Extract URLs\u201D revealed, or that was " +
+        "already showing. Nothing else was filled, " +
+        "and no switch on the form was touched."
+    };
+  }
+
+  function ncConfirmationPresent() {
+    var t = (document.body &&
+      document.body.textContent) || "";
+    return /thank you|report has been submitted|report was submitted|successfully reported|we have received your report|your report has been received/i
+      .test(t);
+  }
+
+  function guideNetcraft(stash) {
+    var payload = (stash && stash.netcraft) || null;
+    if (!payload) {
+      // The page was opened without the panel's stash
+      // (a typed URL, an expired case): stand down
+      // gracefully, like every lane.
+      Diag.set("lead", "I don't have a case loaded " +
+        "for this form. Open the message in Gmail and " +
+        "use Spam Avenger's Netcraft button in the " +
+        "Payload domains section — it brings the " +
+        "report with it.");
+      Diag.debug("netcraft: no netcraft payload in " +
+        "the stash — standing down");
+      return;
+    }
+    var plan = netcraftPlan(stash);
+    // v1.0.109 (RC15, item 3): the lead IS the one
+    // instruction the flow needs from the user — the
+    // watcher does the rest the moment the box exists.
+    // (If the box is already showing, watchNetcraft
+    // replaces this line before the first tick.)
+    Diag.set("lead", "Click \u201CExtract " +
+      "URLs\u201D on the form \u2014 I'll paste " +
+      "your report text into the box as soon as it " +
+      "appears.");
+    Diag.set("sub1", plan.from
+      ? "Message from: " + plan.from : "");
+    Diag.set("sub2", "");
+    Diag.debug("netcraft: guide up; watching the form");
+    watchNetcraft(plan);
+  }
+
+  // The watch: a half-second poll under a 15-minute
+  // cap, in the Cloudflare watch's shape. Each tick
+  // (1) checks for the confirmation — it outranks
+  // everything and ends the watch; (2) while the URLs
+  // box is absent, WAITS — the box follows the user's
+  // own click on the form's "Extract URLs" switch
+  // (v1.0.109/RC15: the watcher flips nothing); (3)
+  // fills the box when it stands empty (text that
+  // isn't ours is never overwritten; up to 3
+  // attempts); (4) once the outcome settles — filled,
+  // the user's own text, or the box still absent after
+  // a fair wait — keeps the pane's lines judged from
+  // the live page, rewritten only when they change.
+  // The stash is erased once a fill lands, so a later
+  // visit doesn't refill from a stale case.
+  // v1.0.108 (RC14): the fair wait is a real one now.
+  // RC13 settled "notfound" after ten ticks — five
+  // seconds — and printed the couldn't-do-it lines
+  // while the form was still wiring its switches up;
+  // on the live test the user's own switch click then
+  // landed the paste the pane had just declared
+  // impossible. The watcher kept trying for two
+  // minutes (the item-4 polling discipline's horizon)
+  // before the failure lines land, flips were throttled
+  // to one attempt per switch every two seconds, and
+  // while it was still trying the pane's filled section
+  // said which step it was on instead of sitting on a
+  // stale claim either way. Switches already on when
+  // the watcher arrived were never flipped — the box
+  // they revealed was simply filled.
+  // v1.0.109 (RC15, item 3): the flipping is GONE. The
+  // RC14 live test settled it: the form fills the
+  // moment the user clicks "Extract URLs" — there
+  // was never a timing fault to outwait, and the
+  // watcher's own flips were machinery in search of a
+  // problem. The watcher now waits for the box (the
+  // two-minute "notfound" horizon stays — it is
+  // the user's window to make the click, not a
+  // failure delay), pastes the moment the box exists
+  // (at once, when it was already showing), and the
+  // pane's waiting text asks for the click instead of
+  // narrating flips that no longer happen.
+  function watchNetcraft(plan) {
+    // v1.0.109 (RC15, item 3): if the URLs box is
+    // already showing, no click is needed — say so
+    // at once, replacing the click instruction the
+    // guide just set, and the first tick pastes.
+    if (ncFindTextBox()) {
+      Diag.set("lead", "Your Netcraft report is " +
+        "loaded \u2014 the URLs box is already " +
+        "showing, so I'm pasting your report " +
+        "text in.");
+    }
+    var deadline = Date.now() + 15 * 60 * 1000;
+    var els = { filledBody: null };
+    // A builder function, like every other lane.
+    Diag.setExtra(function () {
+      return buildNetcraftExtra(plan, els);
+    });
+    var fillWorking = false, fillAttempts = 0;
+    var ticks = 0, linesKey = "", phaseKey = "";
+    var timer = setInterval(function () {
+      if (Date.now() > deadline) {
+        clearInterval(timer);
+        return;
+      }
+      ticks++;
+      if (ncConfirmationPresent()) {
+        clearInterval(timer);
+        clearStash();
+        Diag.set("lead", "Netcraft has your " +
+          "report \u2713");
+        Diag.set("sub1", "Netcraft checks the site " +
+          "and, if it confirms the phish, blocks it " +
+          "in its feeds and pursues the takedown " +
+          "with the host and registrar.");
+        Diag.set("sub2", "");
+        Diag.debug("netcraft: confirmation on " +
+          "screen — watch done");
+        return;
+      }
+      var outcome = ncLiveOutcome(plan);
+      // v1.0.109 (RC15, item 3): while the outcome is
+      // "notfound" the watcher simply WAITS — the
+      // box follows the user's own click on the form's
+      // "Extract URLs" switch, and the poll sees it
+      // the tick it exists. No switch is ever flipped
+      // from here.
+      if (outcome === "empty" && !fillWorking &&
+          fillAttempts < 3 && plan.evidence) {
+        var el = ncFindTextBox();
+        if (el) {
+          fillWorking = true;
+          fillAttempts++;
+          setVerified(el, plan.evidence, function () {
+            fillWorking = false;
+          });
+        }
+      }
+      outcome = ncLiveOutcome(plan);
+      var settled = outcome === "filled" ||
+        outcome === "user" ||
+        (outcome === "notfound" && ticks >= 240);
+      if (!settled && els.filledBody) {
+        var phase = outcome === "notfound"
+          ? "Waiting for the form's URLs box \u2014 " +
+            "click \u201CExtract URLs\u201D at " +
+            "the top of the form and I'll paste " +
+            "your report text into the box the " +
+            "moment it appears\u2026"
+          : "Working on the form \u2014 pasting the " +
+            "report text into its \u201CThe text " +
+            "containing URLs:\u201D box\u2026";
+        if (phase !== phaseKey) {
+          phaseKey = phase;
+          els.filledBody.textContent = phase;
+        }
+      }
+      if (settled) {
+        var lines = netcraftOutcomeLines(plan, outcome);
+        var key = lines.lead + "|" + lines.sub1;
+        if (key !== linesKey) {
+          linesKey = key;
+          Diag.set("lead", lines.lead);
+          Diag.set("sub1", lines.sub1);
+          Diag.set("sub2", lines.sub2);
+          if (els.filledBody) {
+            els.filledBody.textContent = lines.filledText;
+          }
+          if (outcome === "filled") clearStash();
+          Diag.debug("netcraft: outcome " + outcome);
+        }
+      }
+    }, 500);
+  }
+
   /* ---------------- Cloudflare abuse form ---------------- */
 
   // v1.0.92: the Cloudflare lane (Michael's call, Nov 25
@@ -6205,6 +6773,24 @@
         "it) — the evidence text is in the box " +
         "below, ready to paste.");
     }
+    // v1.0.108 (RC14): "failed" — the box was found and
+    // filled, three times, and the live page still
+    // doesn't hold the text (the form's framework kept
+    // wiping it). The line says so plainly and points at
+    // the same paste path; a fill that didn't land is
+    // never claimed.
+    if (outcomes.urls === "failed" && plan.urlsText) {
+      blockers.push("I tried to fill the URLs box, " +
+        "but the form wouldn't keep the text — paste " +
+        "the links from the box below into it.");
+    }
+    if (outcomes.evidence === "failed" &&
+        plan.evidenceText) {
+      blockers.push("I tried to fill the form's " +
+        "logs-or-evidence box, but the form wouldn't " +
+        "keep the text — the evidence is in the box " +
+        "below, ready to paste.");
+    }
     var tail = "Your name and email boxes, the " +
       "notification choices, and the submit button " +
       "are yours.";
@@ -6284,16 +6870,28 @@
   // up to 3 attempts per box); (3) once both boxes
   // settle, keeps the pane's lines judged from the
   // live page, rewritten only when they change.
+  // v1.0.108 (RC14): two honesty repairs. A box that
+  // takes three fills and still doesn't hold the text
+  // settles as "failed" — before, it stayed "empty"
+  // forever, never settled, and the pane kept saying
+  // "walking the form with you" over an empty form.
+  // And "notfound" settles only after a 15-second
+  // grace: the form shows no evidence boxes until the
+  // user picks the report category, and declaring them
+  // missing while the user is still picking read as
+  // the same failure.
   function watchCloudflare(plan) {
     var deadline = Date.now() + 15 * 60 * 1000;
     var attempts = { urls: 0, evidence: 0 };
     var working = { urls: false, evidence: false };
     var linesKey = "";
+    var ticks = 0;
     var timer = setInterval(function () {
       if (Date.now() > deadline) {
         clearInterval(timer);
         return;
       }
+      ticks++;
       if (cfConfirmationPresent()) {
         clearInterval(timer);
         clearStash();
@@ -6327,6 +6925,17 @@
         urls: cfLiveOutcome(plan, "urls"),
         evidence: cfLiveOutcome(plan, "evidence")
       };
+      // The post-fill verification: an outcome counts
+      // only as the LIVE page shows it (cfLiveOutcome
+      // re-reads the box) — and a box that used up its
+      // attempts without the text ever sticking is
+      // reported as failed, not left pending.
+      ["urls", "evidence"].forEach(function (kind) {
+        if (outcomes[kind] === "empty" &&
+            attempts[kind] >= 3 && !working[kind]) {
+          outcomes[kind] = "failed";
+        }
+      });
       var settled = ["urls", "evidence"].every(
         function (kind) {
           var want = kind === "urls" ? plan.urlsText
@@ -6334,7 +6943,8 @@
           if (!want) return true;
           var o = outcomes[kind];
           return o === "filled" || o === "user" ||
-            o === "notfound";
+            o === "failed" ||
+            (o === "notfound" && ticks >= 30);
         });
       if (settled) {
         var lines = cloudflareOutcomeLines(plan, outcomes);
@@ -6358,4 +6968,5 @@
       }
     }, 500);
   }
+
 })();

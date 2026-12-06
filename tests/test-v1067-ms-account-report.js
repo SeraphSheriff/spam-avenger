@@ -45,13 +45,15 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.87",
+ok("manifest version is 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 ok("permissions unchanged: storage only",
   JSON.stringify(manifest.permissions) === JSON.stringify(["storage"]));
-ok("host permissions = the set of 17 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts, deliberate — the guide pane's pages, deliberate)",
+ok("host permissions = the set of 19 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.107's report.netcraft.com, deliberate — the guide pane's pages, deliberate)",
   Array.isArray(manifest.host_permissions) &&
-  manifest.host_permissions.length === 20);
+  manifest.host_permissions.length === 19 &&
+  manifest.host_permissions.indexOf(
+    "https://report.netcraft.com/*") !== -1);
 
 // ---------- fixtures ----------
 // The Jessica-shaped message (trimmed): protection-pool
@@ -272,22 +274,17 @@ ok("panel: the Azure form kit cannot hijack the Microsoft case",
   contentSrc.indexOf("if (a.msAccountReport) {") !== -1 &&
   contentSrc.indexOf("if (a.msAccountReport) {") <
     contentSrc.indexOf("a.hyperscaler && HYPER_FORM_HINTS[a.hyperscaler]"));
-ok("panel: the complaint section explains the switch in-panel",
-  contentSrc.indexOf("phish@office365.microsoft.com") !== -1 &&
-  contentSrc.indexOf("real Microsoft account") !== -1 &&
-  contentSrc.indexOf("about the account itself") !== -1);
-ok("panel: the note lives inside the ordinary complaint section",
-  (function () {
-    const noteAt = contentSrc.indexOf("real Microsoft account");
-    const secAt = contentSrc.indexOf(
-      'acc.section("sf-sec-complaint", "sf-btn-green"');
-    const taAt = contentSrc.indexOf('id: "sf-complaint-text"');
-    return secAt !== -1 && noteAt > secAt && taAt > secAt;
-  })());
+ok("panel: the complaint lane no longer explains the switch " +
+  "in-panel (v1.0.107/RC13: the explainer note went with the " +
+  "accordion when the lane flattened — the complaint itself, " +
+  "built by the lib, names Microsoft's phishing desk)",
+  contentSrc.indexOf("real Microsoft account") === -1 &&
+  contentSrc.indexOf("about the account itself") === -1 &&
+  contentSrc.indexOf('acc.actionRow("sf-sec-complaint",') !== -1);
 ok("panel: URL lanes untouched (FTC / Safe Browsing / Forward present)",
   contentSrc.indexOf('"Report to FTC"') !== -1 &&
   contentSrc.indexOf('"Report to Google Safe Browsing"') !== -1 &&
-  contentSrc.indexOf('"Forward phish to APWG + CISA"') !== -1);
+  contentSrc.indexOf('"Forward phish to APWG + CISA + Netcraft"') !== -1);
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

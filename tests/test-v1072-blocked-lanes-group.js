@@ -33,6 +33,17 @@
 //    after the PID section with the heading exactly once,
 //    two blocked notes keep lane order, a clean render
 //    shows no group at all.
+//
+// v1.0.103 (RC09): the group is an accordion now — the
+// heading rides inside a neutral disclosure toggle and
+// the notes wait in a body that starts collapsed. The
+// header is truthful about its contents: explanations
+// alone read "Blocked lanes — click for details"; when
+// the website-check permission box rides in the group,
+// it reads "Blocked lanes — one check needs your
+// permission — click for details". The pins below follow
+// the heading into the toggle and the notes into the
+// body; the notes' own wording and order are unchanged.
 
 const fs = require("fs");
 const path = require("path");
@@ -53,15 +64,25 @@ function count(hay, needle) {
   return hay.split(needle).length - 1;
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.87",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 
 // ---------- static wiring ----------
 ok("static: the heading is constructed exactly once",
   count(contentSrc,
-    'h("p", { "class": "sf-blocked-heading" }, "Blocked lanes")') === 1,
+    'h("span", { "class": "sf-blocked-heading" },') === 1,
   "got " + count(contentSrc,
-    'h("p", { "class": "sf-blocked-heading" }, "Blocked lanes")'));
+    'h("span", { "class": "sf-blocked-heading" },'));
+ok("static: both accordion header lines exist (plain + permission)",
+  contentSrc.indexOf(
+    '"Blocked lanes \\u2014 click for details"') !== -1 &&
+  contentSrc.indexOf(
+    '"Blocked lanes \\u2014 one check needs your "') !== -1 &&
+  contentSrc.indexOf(
+    '"permission \\u2014 click for details"') !== -1);
+ok("static: the group builds a disclosure toggle and a body",
+  contentSrc.indexOf('"class": "sf-blocked-toggle"') !== -1 &&
+  contentSrc.indexOf('"class": "sf-blocked-body"') !== -1);
 ok("static: both mail-lane warnings route through the collector",
   count(contentSrc, 'addBlockedNote(h("p", { "class": "sf-warn"') === 2,
   "got " + count(contentSrc, 'addBlockedNote(h("p", { "class": "sf-warn"'));
@@ -78,7 +99,9 @@ ok("static: the group is appended to the stack itself",
 ok("static: panel.css carries the group styles",
   cssSrc.indexOf(".sf-blocked-group") !== -1 &&
   cssSrc.indexOf(".sf-blocked-rule") !== -1 &&
-  cssSrc.indexOf(".sf-blocked-heading") !== -1);
+  cssSrc.indexOf(".sf-blocked-heading") !== -1 &&
+  cssSrc.indexOf(".sf-blocked-toggle") !== -1 &&
+  cssSrc.indexOf(".sf-blocked-body") !== -1);
 
 // ---------- fake DOM (mirrors content.js h / clearEl) ----------
 function FakeEl(tag) {
@@ -107,6 +130,14 @@ Object.defineProperty(FakeEl.prototype, "firstChild", {
 });
 FakeEl.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
 FakeEl.prototype.getAttribute = function (k) { return this.attrs[k]; };
+FakeEl.prototype.addEventListener = function (type, fn) {
+  (this._listeners = this._listeners || {})[type] = fn;
+};
+FakeEl.prototype.click = function () {
+  if (this._listeners && this._listeners.click) {
+    this._listeners.click();
+  }
+};
 Object.defineProperty(FakeEl.prototype, "textContent", {
   get: function () {
     return this._text + this.children.map(function (c) {
@@ -213,32 +244,87 @@ function noteEl(cls, label, sentence) {
     !!group && group.className === "sf-blocked-group" &&
     c.stack.children.indexOf(group) >
       c.stack.children.indexOf(pidPanel));
-  ok("group: opens with the separator rule, then the heading",
-    !!group && group.children.length === 4 &&
+  const gToggle = group && group.children[1];
+  const gBody = group && group.children[2];
+  ok("group: rule, then a disclosure toggle, then the body",
+    !!group && group.children.length === 3 &&
     group.children[0].tagName === "hr" &&
     group.children[0].className === "sf-blocked-rule" &&
-    group.children[1].className === "sf-blocked-heading" &&
-    group.children[1].textContent === "Blocked lanes");
+    gToggle.className === "sf-blocked-toggle" &&
+    gBody.className === "sf-blocked-body");
+  ok("group: the header is the plain line (explanations only inside)",
+    !!gToggle &&
+    gToggle.children[1].className === "sf-blocked-heading" &&
+    gToggle.children[1].textContent ===
+      "Blocked lanes \u2014 click for details");
+  ok("group: the body starts collapsed, toggle aria-expanded=false",
+    !!gBody && gBody.style.display === "none" &&
+    gToggle.getAttribute("aria-expanded") === "false");
   ok("group: the heading renders exactly once",
     count(c.stack.textContent, "Blocked lanes") === 1);
-  ok("group: two blocked notes keep lane order",
-    !!group && group.children[2] === mailNote &&
-    group.children[3] === spoofNote);
+  ok("group: two blocked notes keep lane order, inside the body",
+    !!gBody && gBody.children[0] === mailNote &&
+    gBody.children[1] === spoofNote);
   ok("group: the suppression note sits inside it, wording byte-identical",
-    !!group && group.children[3].textContent ===
+    !!gBody && gBody.children[1].textContent ===
       "Website host and Registrar: " +
         analyze.SPOOF_DOMAIN_EXPLANATION);
+  // The toggle opens and closes its own body — and
+  // nothing else in the stack moves.
+  const stackBefore = c.stack.children.slice();
+  gToggle.click();
+  ok("group: a click expands the body (caret + aria follow)",
+    gBody.style.display === "" &&
+    gToggle.getAttribute("aria-expanded") === "true" &&
+    gToggle.children[0].textContent === "\u25BE");
+  gToggle.click();
+  ok("group: a second click collapses it again",
+    gBody.style.display === "none" &&
+    gToggle.getAttribute("aria-expanded") === "false");
+  ok("group: toggling changed nothing else's order",
+    c.stack.children.length === stackBefore.length &&
+    c.stack.children.every(function (el, i) {
+      return el === stackBefore[i];
+    }));
   // Async arrival (a gate note landing after the sync
   // render): the group re-renders in place — still last,
-  // still one heading, order preserved.
+  // still one heading, order preserved. The user had it
+  // open; the rebuild keeps it open.
+  gToggle.click();
   const linkNote = noteEl("sf-note", "Link host complaint:",
     analyze.HOST_HIDDEN_EXPLANATION);
   c.api.addBlockedNote(linkNote);
+  const gBody2 = group.children[2];
   ok("group: a late arrival joins the same group, still last, one heading",
     c.stack.children[c.stack.children.length - 1] === group &&
-    group.children.length === 5 &&
-    group.children[4] === linkNote &&
+    group.children.length === 3 &&
+    gBody2.children.length === 3 &&
+    gBody2.children[2] === linkNote &&
     count(c.stack.textContent, "Blocked lanes") === 1);
+  ok("group: the rebuild keeps the user's open state",
+    gBody2.style.display === "" &&
+    group.children[1].getAttribute("aria-expanded") === "true");
+})();
+
+// ---------- the permission header: the ask rides inside ----------
+(function () {
+  const c = freshCollector();
+  c.stack.appendChild(fakeH("div", { id: "sf-sec-pid-toggle" }));
+  const box = fakeH("div", { "class": "sf-perm-box" });
+  c.api.addBlockedNote(box);
+  const expl = noteEl("sf-note", "Website host and Registrar:",
+    analyze.SPOOF_DOMAIN_EXPLANATION);
+  c.api.addBlockedNote(expl);
+  c.api.goLive();
+  const group = c.stack.children[c.stack.children.length - 1];
+  const tgl = group && group.children[1];
+  ok("group: with the permission box inside, the header says so",
+    !!tgl && tgl.children[1].textContent ===
+      "Blocked lanes \u2014 one check needs your permission " +
+      "\u2014 click for details");
+  ok("group: the box rides in the body, ahead of the explanation",
+    !!group && group.children[2].children[0] === box &&
+    group.children[2].children[1] === expl);
 })();
 
 console.log("\n" + pass + " passed, " + fail + " failed");

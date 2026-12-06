@@ -55,7 +55,7 @@ function ok(name, cond, extra) {
 
 // ---------- manifest ----------
 ok("manifest: version is 1.0.79",
-  manifest.version === "1.0.87");
+  manifest.version === "1.0.88");
 
 // ---------- the pure helpers, extracted + run ----------
 let P = null;
@@ -221,6 +221,12 @@ ok("watch: armed from page load on the portal, from " +
   // the GoDaddy arming and the stash read, so the read
   // lands further down the file. The assertions are
   // unchanged: they pin the arming's order.
+  // v1.0.108 (RC14): the stash read is factored — the
+  // first get now lives in watchForStash/the initial
+  // read well below the arming — so the order is pinned
+  // over the whole file instead of a window: the arming
+  // (header + hero watch) still precedes every stash
+  // read.
   const seg = initAt === -1 ? "" :
     reportfillSrc.slice(initAt, initAt + 2200);
   ok("watch: the page-load arming sets the Guide header " +
@@ -229,17 +235,22 @@ ok("watch: armed from page load on the portal, from " +
       '"legalportal.godaddy.com"') !== -1 &&
     seg.indexOf('Diag.setHeader("Spam Avenger Guide")') !== -1 &&
     seg.indexOf("watchGoDaddyHero();") !== -1 &&
-    seg.indexOf("watchGoDaddyHero();") <
-      seg.indexOf('chrome.storage.local.get("pendingReport"'));
+    reportfillSrc.indexOf("watchGoDaddyHero();") <
+      reportfillSrc.indexOf(
+        'chrome.storage.local.get("pendingReport"'));
 })();
 (function () {
+  // v1.0.108 (RC14): the read verdict lives in
+  // handleStashRead now (shared by the first read and
+  // the stash poll); the confirmation check still opens
+  // it, ahead of the no-stash path.
   const at = reportfillSrc.indexOf(
-    'chrome.storage.local.get("pendingReport"');
+    "function handleStashRead(");
   const seg = at === -1 ? "" :
-    reportfillSrc.slice(at, at + 2200);
+    reportfillSrc.slice(at, at + 1600);
   ok("callback: a confirmation already on screen " +
-     "outranks the stash lines — the callback returns " +
-     "before the no-stash message can fire",
+     "outranks the stash lines — the read returns " +
+     "before the no-stash path can fire",
     seg.indexOf(
       "godaddyConfirmation(godaddyPageText()).confirmed") !== -1 &&
     seg.indexOf(

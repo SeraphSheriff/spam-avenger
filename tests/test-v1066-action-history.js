@@ -90,13 +90,13 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest: version bumped, NOTHING else grew ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.87",
+ok("manifest version is 1.0.73", manifest.version === "1.0.88",
   "got " + manifest.version);
 ok("permissions unchanged: storage only",
   JSON.stringify(manifest.permissions) === JSON.stringify(["storage"]));
-ok("host permissions = the set of 17 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts, deliberate — the guide pane's pages, deliberate — the GoDaddy filler's page)",
+ok("host permissions = the set of 19 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.107's report.netcraft.com, deliberate — the guide pane's pages, deliberate — the GoDaddy filler's page)",
   Array.isArray(manifest.host_permissions) &&
-  manifest.host_permissions.length === 20);
+  manifest.host_permissions.length === 19);
 
 // ---------- extract the history helpers ----------
 const bMark = "// [sa-history-helpers-begin]";
@@ -589,21 +589,24 @@ ok("form-kit button records 'complaint' after opening the form",
   contentSrc.slice(contentSrc.indexOf("window.open(formLane.url,"),
     contentSrc.indexOf("window.open(formLane.url,") + 600)
     .indexOf('recordLaunched("complaint")') !== -1);
-ok("complaint launched-status element exists (both branches)",
-  (contentSrc.match(/id": "sf-complaint-status"/g) || []).length === 2 ||
-  (contentSrc.match(/"id": "sf-complaint-status"/g) || []).length === 2);
+ok("complaint launched-status element is GONE " +
+  "(v1.0.109/RC15 item 1: the line was redundant with " +
+  "the on-button chip — chip only, both branches)",
+  contentSrc.indexOf("sf-complaint-status") === -1);
 
 // Forward: record in done(), status line under the row.
 const fwdStart = contentSrc.indexOf("function gmailForwardPhish()");
 const fwdDone = contentSrc.indexOf("function done()", fwdStart);
-ok("gmailForwardPhish done() records 'fwd' and writes the status line",
+ok("gmailForwardPhish done() records 'fwd' and writes " +
+  "NO status line (v1.0.109/RC15 item 1)",
   fwdStart !== -1 && fwdDone > fwdStart &&
   contentSrc.slice(fwdDone, fwdDone + 900)
     .indexOf('recordLaunched("fwd")') !== -1 &&
-  contentSrc.slice(fwdDone, fwdDone + 900)
-    .indexOf('getElementById("sf-fwd-status")') !== -1);
-ok("forward status line rendered under the row (sf-fwd-status)",
-  contentSrc.indexOf('mkStashStatus("sf-fwd-status")') !== -1);
+  contentSrc.indexOf('getElementById("sf-fwd-status")') === -1 &&
+  contentSrc.indexOf('mkStashStatus("sf-fwd-status")') === -1);
+ok("forward status line is NOT rendered under the row " +
+  "(v1.0.109/RC15 item 1: chip only)",
+  contentSrc.indexOf('mkStashStatus("sf-fwd-status")') === -1);
 
 // Google: r.ok branch + markAlreadyReported record; banner wins.
 const rbStart = contentSrc.indexOf('id: "sf-report-phish"');
@@ -627,14 +630,17 @@ ok("render checks Gmail's banner and shows Already reported",
 
 // Display: the history load presets every lane, lanes stay live.
 const loadCall = contentSrc.indexOf("saLoadLaunched(saStorageLocal(), msgKey");
-ok("render loads history for the current message and presets lanes",
+ok("render loads history for the current message and " +
+  "presets BADGES ONLY (v1.0.110/RC16 item 1 supersedes " +
+  "the v1.0.109/RC15 reading: the ftc/sb line presets " +
+  "are gone too — no lane has a launched LINE left; " +
+  "the generic badge pass carries every stored lane's " +
+  "timestamp to its control)",
   loadCall !== -1 &&
-  ["ftc", "sb", "fwd", "complaint", "google"].every(function (lane) {
-    return contentSrc.slice(loadCall, loadCall + 2000)
-      .indexOf('preset(') !== -1 &&
-      contentSrc.slice(loadCall, loadCall + 2000)
-        .indexOf('"' + lane + '"') !== -1;
-  }));
+  contentSrc.indexOf('preset(ftcStatus.el, "ftc")') === -1 &&
+  contentSrc.indexOf('preset(sbStatus.el, "sb")') === -1 &&
+  contentSrc.slice(loadCall, loadCall + 3200)
+    .indexOf("applyLaunchedBadge(lane, rec[lane])") !== -1);
 ok("no history code disables a lane (no disabled=true on presets)",
   contentSrc.slice(loadCall, loadCall + 2000)
     .indexOf("disabled") === -1);
@@ -652,12 +658,16 @@ ok("SA_LANES in source gained pid, test1 order preserved " +
 // toggle first (the mirror), then the inner button pushed in
 // once built — under the els-array shape, and applyLaunchedBadge
 // walks that array.
-ok("test5: complaint registers the toggle as els[0] in both branches",
+ok("test5: complaint registers the toggle as els[0] in the kit " +
+  "branch; the email branch registers its flat row directly " +
+  "(v1.0.107/RC13: the row IS the control — one target, no mirror)",
   contentSrc.indexOf("badgeTargets.complaint = { els: [kitSec.toggle] }") !== -1 &&
-  contentSrc.indexOf("badgeTargets.complaint = { els: [compSec.toggle] }") !== -1);
-ok("test5: both complaint buttons are pushed in as the second target",
+  contentSrc.indexOf("badgeTargets.complaint = { el: compRow.toggle }") !== -1 &&
+  contentSrc.indexOf("badgeTargets.complaint = { els: [compSec.toggle] }") === -1);
+ok("test5: the kit's form button is pushed in as the second target " +
+  "(the email branch has no inner button left to push)",
   contentSrc.indexOf("badgeTargets.complaint.els.push(formBtn)") !== -1 &&
-  contentSrc.indexOf("badgeTargets.complaint.els.push(compBtn)") !== -1);
+  contentSrc.indexOf("badgeTargets.complaint.els.push(compBtn)") === -1);
 ok("test5: applyLaunchedBadge walks the els array (single-el " +
    "lanes unchanged)",
   contentSrc.indexOf("var els = t.els || (t.el ? [t.el] : [])") !== -1 &&
@@ -693,10 +703,12 @@ ok("panel.css defines .sf-done-badge as the readable pill",
   cssSrc.indexOf("white-space: nowrap") !== -1);
 
 // ---------- test2: in-session badges on the real buttons ----------
-const compBtnIdx = contentSrc.indexOf('compBtn.addEventListener("click"');
-ok("compBtn click badges the complaint toggle in-session",
+const compBtnIdx = contentSrc.indexOf(
+  'acc.actionRow("sf-sec-complaint",');
+ok("the flat row's click badges the complaint row in-session " +
+  "(v1.0.107/RC13: the row is the button and the badge target)",
   compBtnIdx !== -1 &&
-  contentSrc.slice(compBtnIdx, compBtnIdx + 2200)
+  contentSrc.slice(compBtnIdx, compBtnIdx + 2600)
     .indexOf('applyLaunchedBadge("complaint"') !== -1);
 const formBtnIdx = contentSrc.indexOf('formBtn.addEventListener("click"');
 // v1.0.88 widens the two formBtn windows below from 2400
@@ -710,8 +722,11 @@ ok("formBtn click badges the complaint toggle in-session",
   contentSrc.slice(formBtnIdx, formBtnIdx + 3400)
     .indexOf('applyLaunchedBadge("complaint"') !== -1);
 // test5: each complaint handler applies ONE shared `now` —
-// captured once, after window.open — to the status line and
-// (via the registry, so button + toggle together) the badges.
+// captured once, after window.open — to the badge (via the
+// registry, so button + toggle together). v1.0.109 (RC15,
+// item 1): the launched LINE the same `now` used to feed is
+// gone — the handler must not reference a status element
+// at all.
 function handlerSharesNow(idx, sliceLen) {
   if (idx === -1) return false;
   const s = contentSrc.slice(idx, idx + sliceLen);
@@ -719,13 +734,13 @@ function handlerSharesNow(idx, sliceLen) {
   const nowAt = s.indexOf("var now = Date.now();");
   return openAt !== -1 && nowAt > openAt &&
     (s.match(/Date\.now\(\)/g) || []).length === 1 &&
-    s.indexOf('complaintStatusEl.textContent = saOpenedText(now)') !== -1 &&
+    s.indexOf("complaintStatusEl") === -1 &&
     s.indexOf('applyLaunchedBadge("complaint", now)') !== -1 &&
     s.indexOf('applyLaunchedBadge("complaint", now)') > nowAt;
 }
-ok("test5: compBtn handler — one shared `now` badges button + " +
-   "toggle after window.open",
-  handlerSharesNow(compBtnIdx, 2200));
+ok("test5: the flat row's handler — one shared `now` badges " +
+   "the row after window.open",
+  handlerSharesNow(compBtnIdx, 2600));
 ok("test5: formBtn handler — one shared `now` badges button + " +
    "toggle after window.open",
   handlerSharesNow(formBtnIdx, 3400));
@@ -741,16 +756,18 @@ ok("test5: neither complaint button's whole textContent is " +
    "written anywhere anymore",
   contentSrc.indexOf("formBtn.textContent") === -1 &&
   contentSrc.indexOf("compBtn.textContent") === -1);
-ok("test5: both complaint labels live in .sf-btn-label spans (v1.0.70: back to two — the third span carried the Azure kit's copy-details label, retired with the v1.0.69 single-block kit; public 1.0.72: four more spans — the website and registrar buttons, both shapes, carry them under the launched-stamp parity fix; the link-host stamp fix adds its two buttons' spans, eight in total; v1.0.74: the AWS email door's button carries the ninth; v1.0.92: the Cloudflare lane's button carries the tenth)",
-  (contentSrc.match(/"class": "sf-btn-label"/g) || []).length === 10 &&
+ok("test5: both complaint labels live in .sf-btn-label spans (v1.0.70: back to two — the third span carried the Azure kit's copy-details label, retired with the v1.0.69 single-block kit; public 1.0.72: four more spans — the website and registrar buttons, both shapes, carry them under the launched-stamp parity fix; the link-host stamp fix adds its two buttons' spans, eight in total; v1.0.74: the AWS email door's button carries the ninth; v1.0.92: the Cloudflare lane's button carries the tenth; v1.0.95: the payload section's five buttons carry theirs — the registrar form, host form and Cloudflare copy-and-open buttons, the payload email block's compose button, and the Walk the redirects button — fifteen in total; v1.0.96: the payload platform block's two copy-and-open buttons carry theirs — seventeen in total; v1.0.97: the platform block's Drive button carries its own — eighteen in total; v1.0.100: the two permission Grant buttons (the walk's and the website checks') carry theirs — twenty in total; v1.0.102: the two permission Grant buttons leave the lane family for plain in-box buttons (sf-perm-btn) with plain-text labels — eighteen in total; v1.0.106: the payload Netcraft button carries its own — nineteen in total; v1.0.107: the three flattened email lanes' inner buttons (complaint, website, registrar email doors) leave, their labels riding in the rows' .sf-acc-label spans — sixteen in total)",
+  (contentSrc.match(/"class": "sf-btn-label"/g) || []).length === 16 &&
   contentSrc.indexOf("var formBtnLabel = ") !== -1 &&
-  contentSrc.indexOf("var compBtnLabel = ") !== -1);
-ok("test5: the swaps write ONLY the label spans",
+  contentSrc.indexOf("var compBtnLabel = ") === -1);
+ok("test5: the swaps write ONLY the label spans (the flat " +
+  "row's swap writes its .sf-acc-label span the same way)",
   contentSrc.indexOf("var origLabel = formBtnLabel.textContent;") !== -1 &&
   contentSrc.indexOf("formBtnLabel.textContent = copied") !== -1 &&
   contentSrc.indexOf("formBtnLabel.textContent = origLabel; }, 6000)") !== -1 &&
-  contentSrc.indexOf("var origLabel = compBtnLabel.textContent;") !== -1 &&
-  contentSrc.indexOf("compBtnLabel.textContent = origLabel; }, 6000)") !== -1);
+  contentSrc.indexOf("var origLabel = compRow.labelEl.textContent;") !== -1 &&
+  contentSrc.indexOf("compRow.labelEl.textContent = origLabel;") !== -1 &&
+  contentSrc.indexOf("compBtnLabel") === -1);
 ok("test5: visible labels and swap texts byte-identical to before",
   contentSrc.indexOf('"Copy evidence & open the " + formLane.label + ' +
     '" abuse form"') !== -1 &&
@@ -761,9 +778,11 @@ ok("test5: visible labels and swap texts byte-identical to before",
     'and paste it in"') !== -1 &&
   contentSrc.indexOf('"Copied! Paste into the email (Ctrl+V), then Send"')
     !== -1);
-ok("history-load callback presets the complaint line (status " +
-   "unchanged) alongside the dual badge pass",
-  cbSlice.indexOf('preset(complaintStatusEl, "complaint")') !== -1);
+ok("history-load callback presets NO complaint line " +
+   "(v1.0.109/RC15 item 1) — the badge pass alone " +
+   "carries the stored complaint timestamp",
+  cbSlice.indexOf("preset(complaintStatusEl") === -1 &&
+  cbSlice.indexOf("applyLaunchedBadge(lane, rec[lane])") !== -1);
 ok("stashThenOpen open(): record then badge, both after window.open",
   stashStart !== -1 && stashEnd > stashStart &&
   (function () {

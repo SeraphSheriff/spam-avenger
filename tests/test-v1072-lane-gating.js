@@ -64,16 +64,16 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest / wiring ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.87",
+ok("manifest version is 1.0.73", manifest.version === "1.0.88",
   manifest.version);
 ok("manifest declares the background worker (both keys)",
   manifest.background &&
   manifest.background.service_worker === "background.js" &&
   Array.isArray(manifest.background.scripts) &&
   manifest.background.scripts[0] === "background.js");
-ok("manifest host permissions cover arbitrary site checks",
-  manifest.host_permissions.indexOf("https://*/*") !== -1 &&
-  manifest.host_permissions.indexOf("http://*/*") !== -1 &&
+ok("manifest optional host permissions cover arbitrary site checks",
+  (manifest.optional_host_permissions || []).indexOf("https://*/*") !== -1 &&
+  (manifest.optional_host_permissions || []).indexOf("http://*/*") !== -1 &&
   manifest.host_permissions.indexOf("https://crt.sh/*") !== -1);
 ok("permissions stay storage-only",
   JSON.stringify(manifest.permissions) ===

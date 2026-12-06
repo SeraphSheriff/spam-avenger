@@ -305,10 +305,11 @@ ok("buildComplaint still builds for a hyperscaler (panel suppresses it)",
 
 // ---------- panel wiring: the form kit replaces email + hint ----------
 // Slice the form-kit segment: from the lane resolution to the
-// email branch's (green) section creation.
+// email branch's render. (v1.0.107/RC13: the email branch is a
+// flat actionRow now, not a green section.)
 const kitStart = contentSrc.indexOf("var formLane = null;");
 const emailStart = contentSrc.indexOf(
-  'acc.section("sf-sec-complaint", "sf-btn-green"');
+  'acc.actionRow("sf-sec-complaint",');
 ok("form-lane resolution exists inside the complaint branch",
   kitStart !== -1 && emailStart !== -1 && kitStart < emailStart &&
   kitStart > contentSrc.indexOf("if (a.complaint) {"));
@@ -339,6 +340,20 @@ ok("kit instruction copy ships (v1.0.65 Joe copy: clipboard, paste, pick — no 
     "For the service question, pick Compute Engine.") !== -1 &&
   kitSeg.indexOf("deflected") === -1 &&
   contentSrc.indexOf("full of shit no Joe user") !== -1);
+ok("the Compute Engine pick is the SENDER lane's only " +
+   "(v1.0.97, queued-google-service-pick.md): the kit " +
+   "above reports the sending VM, so its pick stands — " +
+   "but the platform rows report tenant resources and " +
+   "carry their OWN picks in the lib table (a Storage " +
+   "bucket takes Cloud Storage, never Compute Engine)",
+  contentSrc.indexOf(
+    'pick: "For the service question, pick Compute Engine."') !== -1 &&
+  analyze.platformForHost("storage.googleapis.com").pick ===
+    "Cloud Storage" &&
+  analyze.platformForHost("x.appspot.com").pick ===
+    "App Engine" &&
+  analyze.platformForHost("x.firebaseapp.com").pick ===
+    "Firebase");
 ok("kit renders the evidence box (title + textarea + lib builder)",
   kitSeg.indexOf("Form evidence \\u2014 paste into the ") !== -1 &&
   kitSeg.indexOf('id: "sf-evidence-text"') !== -1 &&
@@ -377,16 +392,21 @@ ok("old hint machinery is gone panel-wide (both Heads-ups, both notes)",
   contentSrc.indexOf("Heads up: this host is") === -1 &&
   contentSrc.indexOf("Heads up: this server belongs to OVHcloud") === -1 &&
   contentSrc.indexOf("desk may not act on an emailed complaint") === -1);
-// The email branch below the kit is untouched.
+// The email branch below the kit: v1.0.107 (RC13) flattened
+// it — a green action row whose click opens the compose; the
+// complaint box and the old section heading are gone.
 const emailSeg = emailStart !== -1
   ? contentSrc.slice(emailStart,
       contentSrc.indexOf("} else if (a.ip && !a.skipComplaint)")) : "";
-ok("email branch intact (green toggle, complaint box, Open in Gmail)",
-  emailSeg.indexOf("Abuse complaint \\u2014 ready to send") !== -1 &&
-  emailSeg.indexOf("Ready-to-send complaint") !== -1 &&
-  emailSeg.indexOf('id: "sf-complaint-text"') !== -1 &&
-  emailSeg.indexOf('id: "sf-compose"') !== -1 &&
-  emailSeg.indexOf("Open in Gmail \\u2014 just click Send") !== -1);
+ok("email branch is the flat row (green row, no complaint " +
+  "box, the row IS the Open-in-Gmail button)",
+  emailSeg.indexOf('"sf-btn-green"') !== -1 &&
+  emailSeg.indexOf(
+    "Abuse complaint \\u2014 open in Gmail, just click Send") !== -1 &&
+  emailSeg.indexOf('"sf-compose"') !== -1 &&
+  emailSeg.indexOf("Ready-to-send complaint") === -1 &&
+  emailSeg.indexOf("sf-complaint-text") === -1 &&
+  emailSeg.indexOf("acc.section(") === -1);
 
 // ---------- the shipped form-lane data (extracted verbatim) ----------
 const m = contentSrc.match(/var HYPER_FORM_HINTS = (\{[\s\S]*?\n  \});/);
