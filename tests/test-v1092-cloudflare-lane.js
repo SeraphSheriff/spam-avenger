@@ -102,7 +102,7 @@ const flatReport = flatten(reportfillSrc);
 ok("manifest: version is 1.0.87 (the publish relabel of " +
   "the RC05 build — bumped to internal 1.0.94 for RC05, " +
   "published as 1.0.87; the lane itself landed in 1.0.92)",
-  manifest.version === "1.0.88");
+  manifest.version === "1.0.89");
 const rfEntry = (manifest.content_scripts || []).filter(
   function (cs) {
     return (cs.js || []).join(" ").indexOf("reportfill") !== -1;
@@ -381,8 +381,14 @@ ok("outcomes: the user's own text is reported as " +
 // ---------- reportfill: the hard rules, by source ----------
 const cfStart = reportfillSrc.indexOf(
   "/* ---------------- Cloudflare abuse form");
+// v1.0.115: the CleanDNS section follows Cloudflare's
+// in the file now — bound the slice at its header so
+// these pins stay about the Cloudflare section alone.
+const cfEnd = reportfillSrc.indexOf(
+  "/* ---------------- CleanDNS (Porkbun) phishing form");
 const cfSection = cfStart === -1 ? "" :
-  reportfillSrc.slice(cfStart);
+  reportfillSrc.slice(cfStart,
+    cfEnd === -1 ? undefined : cfEnd);
 ok("hard rules: the Cloudflare section exists",
   cfStart !== -1);
 ok("hard rules: the field finder searches ONLY the " +

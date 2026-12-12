@@ -30,11 +30,14 @@ function ok(name, cond, extra) {
   else { fail++; console.log("  FAIL " + name + (extra ? " — " + extra : "")); }
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.89",
   "got " + manifest.version);
 ok("no new permissions", JSON.stringify(manifest.permissions) ===
   JSON.stringify(["storage"]));
-ok("host permissions = the set of 18 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.88's support.aws.amazon.com + v1.0.92's abuse.cloudflare.com, deliberate — the guide pane's pages — + v1.0.94's api.github.com, for the header's update check)", manifest.host_permissions.length === 19);
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
+ok("host permissions = the set of 18 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.88's support.aws.amazon.com + v1.0.92's abuse.cloudflare.com, deliberate — the guide pane's pages — + v1.0.94's api.github.com, for the header's update check)", manifest.host_permissions.length === 22);
 
 // ---------- history helpers: the new lanes record + load ----------
 const bMark = "// [sa-history-helpers-begin]";

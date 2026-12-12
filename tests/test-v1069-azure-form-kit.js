@@ -58,13 +58,16 @@ const FACT_LINE =
   "This host takes abuse reports through its web form; the form is where a case gets opened.";
 
 // ---------- manifest ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.88",
+ok("manifest version is 1.0.73", manifest.version === "1.0.89",
   "got " + manifest.version);
 ok("permissions unchanged: storage only",
   JSON.stringify(manifest.permissions) === JSON.stringify(["storage"]));
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
 ok("host permissions = the set of 19 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.107's report.netcraft.com, deliberate — the guide pane's pages, deliberate)",
   Array.isArray(manifest.host_permissions) &&
-  manifest.host_permissions.length === 19);
+  manifest.host_permissions.length === 22);
 
 // ---------- the shipped azure entry (extracted verbatim) ----------
 const m = contentSrc.match(/var HYPER_FORM_HINTS = (\{[\s\S]*?\n  \});/);
@@ -94,7 +97,7 @@ ok("ovh lane unchanged: no fact, no details flag",
 // ---------- panel wiring (the kit segment) ----------
 const kitStart = contentSrc.indexOf("var formLane = null;");
 const emailStart = contentSrc.indexOf(
-  'acc.actionRow("sf-sec-complaint",');
+  'var compRow = acc.actionRow("sf-sec-complaint",');
 const kitSeg = (kitStart !== -1 && emailStart !== -1)
   ? contentSrc.slice(kitStart, emailStart) : "";
 ok("kit segment located", kitSeg.length > 0);
@@ -115,12 +118,13 @@ ok("v1.0.70 retirement: the copy-details button is gone entirely",
   contentSrc.indexOf("sf-form-details-copy") === -1 &&
   contentSrc.indexOf('"Copy the details for the form"') === -1 &&
   kitSeg.indexOf("copyDetailsBtn") === -1);
-ok("the copy+open button is still the kit's only FORM opener; " +
-   "v1.0.74's AWS email door is the kit's second window.open " +
+ok("the kit's FORM openers are the copy+open button and " +
+   "(v1.0.113, Google lane only) the guided row; v1.0.74's " +
+   "AWS email door is the kit's other window.open " +
    "and second badge target (a Gmail compose, not the form)",
   (kitSeg.match(/window\.open\(formLane\.url/g) || [])
-    .length === 1 &&
-  (kitSeg.match(/window\.open\(/g) || []).length === 2 &&
+    .length === 2 &&
+  (kitSeg.match(/window\.open\(/g) || []).length === 3 &&
   kitSeg.indexOf("els.push(formBtn)") !== -1 &&
   kitSeg.indexOf("els.push(emBtn)") !== -1);
 

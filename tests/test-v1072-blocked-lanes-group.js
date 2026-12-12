@@ -64,22 +64,28 @@ function count(hay, needle) {
   return hay.split(needle).length - 1;
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.89",
   "got " + manifest.version);
 
 // ---------- static wiring ----------
-ok("static: the heading is constructed exactly once",
+// RC15 re-pin: the Suspended lanes twin was deleted
+// with the grant machinery (item 15) — one heading
+// construction again, and only the plain header line
+// exists; the permission variant is gone with the ask.
+ok("static: the group heading is constructed exactly " +
+  "once — the Blocked group alone (re-pinned from " +
+  "two: the RC11 Suspended twin is deleted, RC15)",
   count(contentSrc,
     'h("span", { "class": "sf-blocked-heading" },') === 1,
   "got " + count(contentSrc,
     'h("span", { "class": "sf-blocked-heading" },'));
-ok("static: both accordion header lines exist (plain + permission)",
+ok("static: only the plain accordion header line exists (the permission variant is deleted, RC15)",
   contentSrc.indexOf(
     '"Blocked lanes \\u2014 click for details"') !== -1 &&
   contentSrc.indexOf(
-    '"Blocked lanes \\u2014 one check needs your "') !== -1 &&
+    '"Blocked lanes \\u2014 one check needs your "') === -1 &&
   contentSrc.indexOf(
-    '"permission \\u2014 click for details"') !== -1);
+    '"permission \\u2014 click for details"') === -1);
 ok("static: the group builds a disclosure toggle and a body",
   contentSrc.indexOf('"class": "sf-blocked-toggle"') !== -1 &&
   contentSrc.indexOf('"class": "sf-blocked-body"') !== -1);
@@ -318,10 +324,12 @@ function noteEl(cls, label, sentence) {
   c.api.goLive();
   const group = c.stack.children[c.stack.children.length - 1];
   const tgl = group && group.children[1];
-  ok("group: with the permission box inside, the header says so",
+  // RC15 re-pin: no permission ask exists anymore, so
+  // the header NEVER varies — even a note carrying the
+  // old perm-box class changes nothing.
+  ok("group: the header never varies — a perm-box-classed note inside changes nothing (RC15)",
     !!tgl && tgl.children[1].textContent ===
-      "Blocked lanes \u2014 one check needs your permission " +
-      "\u2014 click for details");
+      "Blocked lanes \u2014 click for details");
   ok("group: the box rides in the body, ahead of the explanation",
     !!group && group.children[2].children[0] === box &&
     group.children[2].children[1] === expl);

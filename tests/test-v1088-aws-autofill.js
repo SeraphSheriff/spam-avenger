@@ -156,7 +156,7 @@ const flatReportfill = flatten(reportfillSrc);
 
 // ---------- manifest ----------
 ok("manifest: version is 1.0.89",
-  manifest.version === "1.0.88");
+  manifest.version === "1.0.89");
 const rfEntry = (manifest.content_scripts || []).filter(
   function (cs) {
     return (cs.js || []).join(" ").indexOf("reportfill") !== -1;

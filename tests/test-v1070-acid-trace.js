@@ -66,10 +66,13 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest: no version bump, no new hosts ----------
-ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.89",
   "got " + manifest.version);
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
 ok("host_permissions = the set of 17 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts, deliberate — the guide pane's pages)",
-  manifest.host_permissions.length === 19,
+  manifest.host_permissions.length === 22,
   "got " + manifest.host_permissions.length);
 ok("host_permissions include rdap.org",
   manifest.host_permissions.some(function (h) {

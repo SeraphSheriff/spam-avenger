@@ -27,12 +27,15 @@
 //     googleapis.com row is a platform row — Google
 //     Cloud marked, NO registrar lane data at all (and
 //     no domain RDAP even fetched), the Google platform
-//     evidence built, the host lane untouched (the
-//     email complaint to Google's network desk RC01
-//     produced); the covered sender row unchanged.
+//     evidence built; the covered sender row unchanged.
+//     (The host lane's shape on a platform row is
+//     RC18's business now — see the supersession note
+//     at the neurons host check: the facts stand, the
+//     lane stands down, queued-fixes.md item 18.)
 //   - An AWS platform trace: S3 bucket row — AWS lane,
-//     no registrar lane, the host trace's own form lane
-//     is "aws" (the renderer's dedup input).
+//     no registrar lane, the host facts keep their
+//     "aws" form lane but no host lane is built from
+//     them (RC18, same supersession).
 //   - A non-platform payload row (brindlelane.com) is
 //     byte-for-byte the RC01 row: platform null, both
 //     lanes built.
@@ -71,15 +74,18 @@ global.fetch = function () {
 // ---------- package identity ----------
 ok("manifest: version is 1.0.96 (internal build for " +
    "the v1.0.88 RC02 package)",
-  manifest.version === "1.0.88");
+  manifest.version === "1.0.89");
 const labelMatch = contentSrc.match(
   /var SA_BUILD_LABEL = "([^"]*)";/);
 ok("label: SA_BUILD_LABEL is \"RC02\" — the red header " +
    "bar shows the RC tag while this build is tested",
   !!labelMatch && labelMatch[1] === "");
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
 ok("manifest: host_permissions at 19 (v1.0.107 adds report.netcraft.com for the Netcraft guide) — " +
    "platform handling needs no new permission",
-  (manifest.host_permissions || []).length === 19);
+  (manifest.host_permissions || []).length === 22);
 ok("manifest: permissions still storage-only",
   JSON.stringify(manifest.permissions) === '["storage"]');
 
@@ -440,15 +446,20 @@ SA.tracePayloadDomains(neuronsA).then(function () {
     grow.platformFormEvidence.indexOf(GCS_URL) !== -1 &&
     grow.platformFormEvidence.toLowerCase()
       .indexOf("compromis") === -1);
-  ok("neurons trace: the host lane is exactly RC01's — " +
-     "the host resolves to Google's network and the " +
-     "EMAIL complaint to its desk is built (the form " +
-     "lane lives in the platform leg, not here)",
+  ok("neurons trace: the host FACTS stand but the " +
+     "host LANE stands down — hostInfo resolves to " +
+     "Google's network, and neither the email " +
+     "complaint nor the form evidence is built (the " +
+     "platform leg is the row's only lane) " +
+     "(RC18, item 18 — supersedes the RC01-shape pin " +
+     "below it in this file's history: the host lane " +
+     "is no longer RC01's)",
     !!grow && !!grow.hostInfo &&
     grow.hostInfo.ip === "173.194.42.207" &&
     grow.hostInfo.formLane === null &&
-    !!grow.hostComplaint &&
-    grow.hostComplaint.to === "network-abuse@google.com",
+    grow.hostComplaint === null &&
+    grow.hostFormEvidence === null &&
+    grow.hostCloudflare === null,
     grow && JSON.stringify(grow.hostInfo));
 
   // The AWS platform case.
@@ -487,13 +498,16 @@ SA.tracePayloadDomains(neuronsA).then(function () {
       "https://fraudbucket.s3.amazonaws.com/" +
       "landing.html") !== -1);
   ok("AWS trace: the host trace's own form lane is " +
-     "\"aws\" — the same desk as the platform lane, " +
-     "which is the renderer's dedup input (the kit " +
-     "renders once, in the platform leg)",
+     "\"aws\" on the FACTS, but no host lane is built " +
+     "from it — hostComplaint and hostFormEvidence " +
+     "are both null and the platform leg is the only " +
+     "kit (RC18, item 18 — supersedes the " +
+     "renderer-dedup-input pin: there is no second " +
+     "kit left to dedupe)",
     !!arow && !!arow.hostInfo &&
     arow.hostInfo.formLane === "aws" &&
     arow.hostComplaint === null &&
-    !!arow.hostFormEvidence);
+    arow.hostFormEvidence === null);
 
   // The non-platform control: brindlelane.com must be
   // the RC01 row, untouched.

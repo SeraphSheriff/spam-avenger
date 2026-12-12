@@ -53,12 +53,15 @@ function ok(name, cond, extra) {
 
 // ---------- manifest: this build is 1.0.72 ----------
 ok("manifest version is 1.0.73 (combined build)",
-  manifest.version === "1.0.88", "got " + manifest.version);
+  manifest.version === "1.0.89", "got " + manifest.version);
 ok("permissions unchanged: storage only",
   JSON.stringify(manifest.permissions) === JSON.stringify(["storage"]));
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
 ok("host permissions = the set of 19 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.107's report.netcraft.com, deliberate — the guide pane's pages, deliberate)",
   Array.isArray(manifest.host_permissions) &&
-  manifest.host_permissions.length === 19);
+  manifest.host_permissions.length === 22);
 ok("buildFormFieldEvidence is exported",
   typeof analyze.buildFormFieldEvidence === "function");
 
@@ -122,7 +125,7 @@ ok("azure declares fields since v1.0.70 (map pinned in the v1070 suite)",
 // ---------- panel wiring (the kit segment) ----------
 const kitStart = contentSrc.indexOf("var formLane = null;");
 const emailStart = contentSrc.indexOf(
-  'acc.actionRow("sf-sec-complaint",');
+  'var compRow = acc.actionRow("sf-sec-complaint",');
 const kitSeg = (kitStart !== -1 && emailStart !== -1)
   ? contentSrc.slice(kitStart, emailStart) : "";
 ok("kit segment located", kitSeg.length > 0);
@@ -141,9 +144,10 @@ ok("each step names the form's box and its copy button names it too",
 ok("a step whose slice cannot be built is skipped, not shown empty",
   kitSeg.indexOf("if (fld.copy && !fTxt) return;") !== -1);
 ok("field copy buttons are copy-only: no opener inside the " +
-   "fields block; the kit's two window.opens are the form " +
-   "button and v1.0.74's AWS email door (a Gmail compose)",
-  (kitSeg.match(/window\.open\(/g) || []).length === 2 &&
+   "fields block; the kit's three window.opens are the form " +
+   "button, v1.0.74's AWS email door (a Gmail compose), and " +
+   "v1.0.113's guided Google row",
+  (kitSeg.match(/window\.open\(/g) || []).length === 3 &&
   kitSeg.slice(kitSeg.indexOf("if (formLane.fields"),
       kitSeg.indexOf("if (formLane.emailTo)"))
     .indexOf("window.open(") === -1 &&

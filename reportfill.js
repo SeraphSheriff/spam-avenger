@@ -319,6 +319,35 @@
  * when its target is present and not already correctly
  * set, re-checked on every tick.
  *
+ * v1.0.115: the CleanDNS portal gets the pane. Porkbun's
+ * phishing form (abuse.cleandns.space/porkbun/phishing,
+ * walked live by the owner on Dec 7 2026 — see
+ * porkbun-form-map.md in the work files) is a one-page,
+ * progressive-disclosure form: it reveals one section at
+ * a time behind Continue buttons, and Continue stays
+ * disabled until the visible section's required boxes are
+ * filled. The RC01 lane shipped as a copy-box kit only —
+ * the portal is script-rendered and reCAPTCHA-protected —
+ * and the owner's RC03 live test found him facing the
+ * form with no guide on it ("no guide on porkbun"). The
+ * guide now walks it in the Cloudflare discipline: the
+ * panel's Porkbun button stashes the kit's slices, and
+ * this script fills the boxes it may fill as each
+ * section opens (Offending URL, Description, Brand,
+ * Headers, Body), verifies each fill from the live page,
+ * and clicks Continue — never Submit, never Cancel —
+ * to bring the next section up. The reporter's email
+ * box is never filled (the never-fill rule; the form's
+ * status check keys on that address, so it is the user's
+ * own to enter), the Date of Abuse box is the form's own
+ * pre-fill and is only ever read, the required evidence
+ * upload cannot be attached by a script and is coached
+ * instead (the full original message as a .txt), and a
+ * visible reCAPTCHA challenge stops the guide cold —
+ * the human check is the user's. Field facts come ONLY
+ * from the walked map; the portal's other report types
+ * were never walked and get no guide.
+ *
  * The stash is erased as soon as a form is filled. Nothing is ever
  * transmitted by this script, and it NEVER clicks Submit: the user
  * reviews the filled form and sends the report themselves.
@@ -674,6 +703,12 @@
     Diag.setHeader("Spam Avenger Guide");
   }
 
+  // v1.0.115: same on the CleanDNS portal (Porkbun's
+  // phishing form).
+  if (isCleandnsHost()) {
+    Diag.setHeader("Spam Avenger Guide");
+  }
+
   if (typeof chrome === "undefined" || !chrome.storage ||
       !chrome.storage.local) {
     Diag.debug("stash: READ ERROR: chrome.storage API unavailable " +
@@ -789,6 +824,15 @@
       // box and the submit button left to the user.
       // The Guide header was set at load, above.
       guideNetcraft(stash);
+    } else if (isCleandnsHost()) {
+      // v1.0.115: the CleanDNS phishing form (Porkbun's
+      // portal) gets the guide pane — the kit's slices
+      // filled as the form's sections open, Continue
+      // clicked to advance, the email box, the date
+      // box, the evidence upload and Submit left to
+      // the user. The Guide header was set at load,
+      // above.
+      guideCleandns(stash);
     }
   }
 
@@ -853,7 +897,27 @@
         if (!stashDispatched) {
           Diag.debug("stash: poll window closed with " +
             "no fresh stash");
-          Diag.set("lead", sawStaleStash
+          // v1.0.116 (RC05): on the CleanDNS portal the
+          // dead-end names this form's own case plainly
+          // — no report arrived, so there is nothing to
+          // fill in — and names both of the panel's
+          // Porkbun form buttons as the way back (the
+          // plain form link in the panel's Report
+          // details lands here: it opens the form with
+          // no report behind it). The generic lines
+          // below stand for every other host, unchanged.
+          Diag.set("lead", isCleandnsHost()
+            ? "No report arrived from Gmail, so " +
+              "there is nothing for the guide to " +
+              "fill in. Go back to the message in " +
+              "Gmail and click one of Spam " +
+              "Avenger\u2019s Porkbun form buttons " +
+              "\u2014 the Registrar section\u2019s " +
+              "kit, or the Registrar leg under the " +
+              "payload domain \u2014 each brings the " +
+              "report with it. Or fill this form " +
+              "in by hand."
+            : sawStaleStash
             ? "That saved report was too old to use. " +
               "Go back to the email in Gmail and click " +
               "the report button again."
@@ -6965,6 +7029,990 @@
             outcomes.urls + " evidence=" +
             outcomes.evidence);
         }
+      }
+    }, 500);
+  }
+
+  /* ---------------- CleanDNS (Porkbun) phishing form ---------------- */
+
+  // v1.0.115: the CleanDNS guide (Michael's ruling,
+  // Dec 7 2026, after his RC03 live test found the
+  // Porkbun lane was a panel-side kit only — "no guide
+  // on porkbun"). The form is the one Michael walked
+  // live that morning (porkbun-form-map.md): one page,
+  // progressive disclosure — it starts with only the
+  // email box and a Continue button, each Continue
+  // reveals the next section, and Continue/Submit stay
+  // disabled until the visible section's required boxes
+  // are filled. reCAPTCHA sits behind it (no visible
+  // challenge appeared on the walk).
+  //
+  // The discipline is the settled one, in the
+  // Cloudflare watch's shape: fill ONLY the boxes the
+  // kit prepared text for (Offending URL, Description,
+  // Brand, Headers, Body), each judged from the LIVE
+  // page at report time; click Continue — the one
+  // button the guide may ever click, matched by its
+  // exact text — to bring the next section up; never
+  // click Submit or Cancel. Two boxes are never
+  // filled: the reporter's email (the never-fill rule —
+  // the portal's status check keys on that address, so
+  // it is the user's own to enter) and the Date of
+  // Abuse (the form pre-fills it; the guide only
+  // reads it). The evidence upload is the third rail
+  // that turned out to be crossable: v1.0.118 (RC07 —
+  // Michael called the coached attach a deflection
+  // moat, and he was right) the stash carries the
+  // FULL original message, and the guide attaches it
+  // itself, building the File in the form window's
+  // own compartment and judging the result from the
+  // live page like every fill. Only when the stash
+  // carries no original (oversized, or an older
+  // stash) or the form refuses the attach does the
+  // guide fall back — the file offered in the pane
+  // for one drag or one save, and the coached attach
+  // behind that. A visible reCAPTCHA challenge stops
+  // the guide cold: no fills, no Continue clicks,
+  // until it is gone — the human check is the user's.
+  //
+  // Every field fact below comes from the walked map.
+  // The portal's other report types (spam, malware,
+  // copyright…) were never walked, and this guide runs
+  // only on the phishing form's path.
+
+  function isCleandnsHost() {
+    return location.hostname === "abuse.cleandns.space";
+  }
+
+  // The plan: everything the guide and the fill need,
+  // sliced out of the stash the panel's Porkbun kit
+  // saved. Pure — the tests drive it directly.
+  function cleandnsPlan(stash) {
+    var cd = (stash && stash.cleandns) || {};
+    return {
+      from: (stash && stash.from) || "",
+      subject: (stash && stash.subject) || "",
+      url: String(cd.url || ""),
+      description: String(cd.description || ""),
+      brand: String(cd.brand || ""),
+      headers: String(cd.headers || ""),
+      body: String(cd.body || ""),
+      date: String(cd.date || ""),
+      // v1.0.118 (RC07): the full original message,
+      // for the evidence attach. Empty when the
+      // panel's stash carried none (the panel caps
+      // it — cdOriginalText) — the guide then
+      // degrades to the pane offer / coaching.
+      original: String(cd.original || "")
+    };
+  }
+
+  // The evidence file's name, everywhere it is
+  // built, offered, or looked for on the page.
+  var CD_EVIDENCE_NAME = "original-message.txt";
+
+  // The walked form's boxes, by their labels. A label
+  // maps to a kind, and the kind says what the guide
+  // may do with the box: fill it (url, description,
+  // brand, headers, body), only ever read it (date),
+  // never fill it (email), or coach it (evidence — a
+  // file upload). An unmapped label maps to null and
+  // the box is never touched. Pure — the tests drive
+  // it directly.
+  function cdFieldKind(label) {
+    var t = String(label || "");
+    if (/your email/i.test(t)) return "email";
+    if (/offending url/i.test(t)) return "url";
+    if (/date of abuse/i.test(t)) return "date";
+    if (/description of the abusive activity/i.test(t)) {
+      return "description";
+    }
+    if (/brand or company being imitated/i.test(t)) {
+      return "brand";
+    }
+    if (/email message headers/i.test(t)) return "headers";
+    if (/email message body/i.test(t)) return "body";
+    if (/evidence of the abusive activity/i.test(t)) {
+      return "evidence";
+    }
+    return null;
+  }
+
+  // The one button text the guide may ever click. The
+  // walked form's advance button reads "Continue";
+  // Submit and Cancel — and anything else, however
+  // close — never pass. Pure — the tests drive it
+  // directly.
+  function cdContinueText(text) {
+    var t = String(text || "")
+      .replace(/[\s\u203A>\u2192]+$/g, "").trim()
+      .toLowerCase();
+    return t === "continue";
+  }
+
+  // The guide's lines, in reading order — v1.0.118
+  // (RC07, Michael's RC06 live-test ruling: the guide
+  // was "way too wordy… just tell the user the very
+  // basics"). The basics only: the email is his, then
+  // Continue; Spam Avenger fills the rest and never
+  // submits; the evidence file is handled (or, when
+  // the stash carried none, the one attach step that
+  // is his); a picture challenge is his. The essays
+  // the RC04–RC06 guide carried — the status-check
+  // explanation, the date-box explanation, the form's
+  // biography — are GONE. Pure — the tests drive it
+  // directly.
+  // v1.0.119 (RC08, Michael's RC07 live-test ruling:
+  // "Stop repeating shit"): every fact is stated
+  // ONCE across the whole guide surface. These
+  // standing lines are the one home of the standing
+  // facts — the email box is never filled for him
+  // (line 1), what Spam Avenger fills and that
+  // Submit is his (line 2), the evidence attach and
+  // its pane fallback (line 3), the picture
+  // challenge (line 4) — and the state lines in
+  // cleandnsOutcomeLines and the watch report
+  // progress only, never a second telling.
+  function cleandnsGuideLines(plan) {
+    var L = [];
+    L.push("Type your email address in the form\u2019s " +
+      "first box and click Continue \u2014 Spam " +
+      "Avenger never fills it in.");
+    L.push("Spam Avenger fills the rest as the form " +
+      "opens up: the Offending URL, the Description, " +
+      "the Brand being imitated, and the message " +
+      "Headers and Body. It never clicks Submit " +
+      "\u2014 Submit is yours.");
+    if (plan.original) {
+      L.push("The evidence file is handled too: " +
+        "Spam Avenger attaches the original message " +
+        "for you. If the form won\u2019t take it from " +
+        "me, the file appears in this pane \u2014 drag " +
+        "it onto the form\u2019s upload box, or save " +
+        "it and pick it there.");
+    } else {
+      L.push("The form also needs the original " +
+        "message attached as a plain text (.txt) " +
+        "file. In Gmail, open the message\u2019s " +
+        "three-dot menu, choose \u201CDownload " +
+        "message\u201D, rename the saved file\u2019s " +
+        "ending from .eml to .txt, and attach that.");
+    }
+    L.push("If the form shows a picture challenge, " +
+      "the guide pauses while you do it.");
+    return L;
+  }
+
+  // The pane's extra region, in the Cloudflare pane's
+  // shape: the short guide, then the description text
+  // in a read-only box with a Copy button — the
+  // fallback for anything the fill couldn't land.
+  // v1.0.118 (RC07): when the watch's evidence attach
+  // did not register on the form, the region ALSO
+  // carries the evidence file itself (extraState.
+  // evidenceFallback, set by the watch) — a draggable
+  // chip and a Save button, both built from the
+  // stashed original, so the user's worst case is one
+  // drag onto the upload box or one save-and-pick,
+  // never the Gmail download-and-rename dance.
+  function buildCleandnsExtra(plan, extraState) {
+    var wrap = document.createElement("div");
+    var guide = document.createElement("div");
+    guide.style.cssText = "margin:0 0 8px;";
+    cleandnsGuideLines(plan).forEach(function (line) {
+      var p = document.createElement("div");
+      p.textContent = line;
+      guide.appendChild(p);
+    });
+    wrap.appendChild(guide);
+    if (extraState && extraState.evidenceFallback &&
+        plan.original) {
+      wrap.appendChild(buildCdEvidenceOffer(plan));
+    }
+    var text = plan.description;
+    if (text) {
+      var cap = document.createElement("div");
+      cap.style.cssText = "font-weight:700;margin:0 0 4px;";
+      cap.textContent = "Report text (the " +
+        "description, if a box needs it pasted by " +
+        "hand):";
+      wrap.appendChild(cap);
+      var ta = document.createElement("textarea");
+      ta.readOnly = true;
+      ta.value = text;
+      ta.style.cssText = "width:100%;height:90px;" +
+        "box-sizing:border-box;font:11px/1.4 monospace;";
+      wrap.appendChild(ta);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "Copy the report text";
+      btn.style.cssText = "margin-top:6px;padding:6px " +
+        "12px;font:600 13px sans-serif;cursor:pointer;";
+      btn.addEventListener("click", function () {
+        function done() {
+          btn.textContent = "Copied \u2713";
+          setTimeout(function () {
+            btn.textContent = "Copy the report text";
+          }, 2500);
+        }
+        try { ta.focus(); ta.select(); } catch (e) {}
+        var okCopy = false;
+        try {
+          okCopy = document.execCommand("copy");
+        } catch (e) {}
+        if (okCopy) { done(); return; }
+        if (navigator.clipboard &&
+            navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(ta.value)
+            .then(done, function () {});
+        }
+      });
+      wrap.appendChild(btn);
+    }
+    return wrap;
+  }
+
+  // The evidence File, built from the stashed
+  // original with the FORM window's own constructors
+  // (taken off a node in the form's document) — the
+  // compartment discipline the fills already follow
+  // (setNativeValue goes through the element's own
+  // prototype): an object the page's uploader will
+  // accept has to be the page's own kind of object,
+  // above all in Firefox, where a content script's
+  // File is a different compartment's animal. Pure
+  // but for the constructors it is handed — the tests
+  // drive it with fakes.
+  function cdEvidenceFile(win, plan) {
+    if (!win || !win.File || !plan.original) return null;
+    try {
+      return new win.File([plan.original],
+        CD_EVIDENCE_NAME, { type: "text/plain" });
+    } catch (e) { return null; }
+  }
+
+  // The pane's evidence offer (RC07's fallback for an
+  // attach the form wouldn't register): the file
+  // itself, in the pane — a chip the user can drag
+  // onto the form's upload box (the drag carries the
+  // File, built at dragstart from the pane document's
+  // own window), and a Save button that downloads it
+  // for the browse-pick. Both are best-effort by
+  // construction; the guide's lines say which case
+  // the user is in.
+  function buildCdEvidenceOffer(plan) {
+    var box = document.createElement("div");
+    box.style.cssText = "margin:0 0 8px;";
+    var cap = document.createElement("div");
+    cap.style.cssText = "font-weight:700;margin:0 0 4px;";
+    // v1.0.119 (RC08): the caption no longer repeats
+    // why the file is here — the outcome line and the
+    // guide's standing evidence line already said it
+    // (the say-it-once ruling); the chip below carries
+    // the drag instruction itself.
+    cap.textContent = "The evidence file:";
+    box.appendChild(cap);
+    var chip = document.createElement("div");
+    chip.textContent = "\uD83D\uDCCE " + CD_EVIDENCE_NAME +
+      " \u2014 drag me onto the form\u2019s upload box";
+    chip.setAttribute("draggable", "true");
+    chip.style.cssText = "border:1px dashed #fff;" +
+      "border-radius:6px;padding:8px 10px;cursor:grab;" +
+      "margin:0 0 6px;font:600 13px sans-serif;";
+    chip.addEventListener("dragstart", function (ev) {
+      var dt = ev && ev.dataTransfer;
+      if (!dt) return;
+      var win = document.defaultView;
+      var file = cdEvidenceFile(win, plan);
+      try {
+        if (file && dt.items && dt.items.add) {
+          dt.items.add(file);
+        }
+      } catch (e) {}
+      try { dt.setData("text/plain", plan.original); }
+      catch (e) {}
+      try { dt.effectAllowed = "copy"; } catch (e) {}
+    });
+    box.appendChild(chip);
+    var save = document.createElement("button");
+    save.type = "button";
+    save.textContent = "Save the evidence file";
+    save.style.cssText = "padding:6px 12px;" +
+      "font:600 13px sans-serif;cursor:pointer;";
+    save.addEventListener("click", function () {
+      try {
+        var win = document.defaultView;
+        var file = cdEvidenceFile(win, plan);
+        if (!file) return;
+        var url = win.URL.createObjectURL(file);
+        var aEl = document.createElement("a");
+        aEl.href = url;
+        aEl.download = CD_EVIDENCE_NAME;
+        document.body.appendChild(aEl);
+        aEl.click();
+        setTimeout(function () {
+          try { win.URL.revokeObjectURL(url); } catch (e) {}
+          if (aEl.parentNode) {
+            aEl.parentNode.removeChild(aEl);
+          }
+        }, 4000);
+        save.textContent = "Saved \u2713 \u2014 now pick " +
+          "it in the form\u2019s upload box";
+        setTimeout(function () {
+          save.textContent = "Save the evidence file";
+        }, 4000);
+      } catch (e) {}
+    });
+    box.appendChild(save);
+    return box;
+  }
+
+  // The form's file input (the evidence upload). File
+  // inputs are hunted across the whole page, visible
+  // or not — the walked form's upload control wraps
+  // one. Its state is judged from the live page
+  // (cdEvidenceState), and since v1.0.118 (RC07) the
+  // guide also WRITES it — once, maybe twice — with
+  // the stashed original (cdAttachEvidence).
+  function cdFindFileInput() {
+    var els = document.querySelectorAll("input");
+    for (var i = 0; i < els.length; i++) {
+      if ((els[i].getAttribute("type") || "")
+          .toLowerCase() === "file") {
+        return els[i];
+      }
+    }
+    return null;
+  }
+
+  // First visible, enabled control whose label maps
+  // to the kind. Buttons, checkboxes, radios, hidden
+  // and file inputs are excluded by the type filter
+  // before any label is read — the only controls ever
+  // returned are text-ish inputs and textareas, and
+  // the fill pass below asks only for the fill kinds.
+  function cdFindField(kind) {
+    if (kind === "evidence") return cdFindFileInput();
+    var els = document.querySelectorAll("textarea, input");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!isVisible(el) || el.disabled) continue;
+      if (el.tagName === "INPUT") {
+        var t = (el.getAttribute("type") || "text")
+          .toLowerCase();
+        if (t === "file" || t === "checkbox" ||
+            t === "radio" || t === "submit" ||
+            t === "button" || t === "hidden") {
+          continue;
+        }
+      }
+      if (cdFieldKind(controlLabel(el)) === kind) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  // The form's Submit button: visible, enabled, and
+  // carrying exactly the walked text — the mirror of
+  // cdFindContinue's gate, for the one button the
+  // guide may never click but may READ (the walked
+  // map: Submit enables once the evidence is in).
+  function cdSubmitText(text) {
+    var t = String(text || "")
+      .replace(/[\s\u203A>\u2192]+$/g, "").trim()
+      .toLowerCase();
+    return t === "submit";
+  }
+  function cdFindSubmit() {
+    var els = document.querySelectorAll(
+      "button, [role='button'], input[type='button']");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!isVisible(el) || el.disabled) continue;
+      if (el.getAttribute &&
+          el.getAttribute("aria-disabled") === "true") {
+        continue;
+      }
+      var text = el.tagName === "INPUT"
+        ? (el.value || "") : (el.textContent || "");
+      if (cdSubmitText(text)) return el;
+    }
+    return null;
+  }
+
+  // The evidence upload's state, judged from the
+  // LIVE page — v1.0.118 (RC07) widened past the raw
+  // input: an uploader that takes a file often moves
+  // it into its own state and clears the input, so
+  // the input's file list alone would read "waiting"
+  // forever under a landed attach. Attached is any
+  // of: the input still holds a file; the page shows
+  // our file's name (the uploader's chosen-file
+  // list); or the walked map's own end-state stands —
+  // the "You must provide evidence" error gone AND
+  // Submit enabled (the map: the error clears and
+  // Submit enables once a file is attached, and the
+  // evidence section is the form's last gate, so by
+  // the time this is judged everything else has
+  // validated).
+  function cdEvidenceState() {
+    var fi = cdFindFileInput();
+    if (!fi) return "notfound";
+    if (fi.files && fi.files.length) return "attached";
+    var t = (document.body &&
+      document.body.textContent) || "";
+    if (t.indexOf(CD_EVIDENCE_NAME) !== -1) {
+      return "attached";
+    }
+    if (!/you must provide evidence/i.test(t) &&
+        cdFindSubmit()) {
+      return "attached";
+    }
+    return "waiting";
+  }
+
+  // Whether the evidence section stands REVEALED —
+  // its label or its drop-zone text on screen and
+  // visible. The attach waits for this: a form that
+  // keeps the upload control in the DOM from page
+  // load (behind its unrevealed sections) must not
+  // have the file handed to a section the user
+  // hasn't reached — the reveal can rebuild the
+  // control and wipe it, and the guide's attempts
+  // are spent better after the section is up.
+  function cdEvidenceRevealed() {
+    if (!cdFindFileInput()) return false;
+    var els = document.querySelectorAll(
+      "label, div, span, p");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var t = (el.textContent || "").trim();
+      if (!t || t.length > 80) continue;
+      if (!/evidence of the abusive activity/i.test(t) &&
+          !/drop files here/i.test(t)) {
+        continue;
+      }
+      if (isVisible(el)) return true;
+    }
+    return false;
+  }
+
+  // The attach itself (RC07): build the File from
+  // the stashed original in the form window's own
+  // compartment, hand it to the form's file input
+  // through a DataTransfer, and fire the input/change
+  // pair uploaders listen for (setNativeValue's event
+  // discipline). Returns true only when the hand-off
+  // was dispatched — whether the form REGISTERED it
+  // is a separate judgement, made from the live page
+  // over the following ticks (cdEvidenceState), never
+  // assumed here.
+  function cdAttachEvidence(plan) {
+    var fi = cdFindFileInput();
+    if (!fi || !plan.original) return false;
+    var doc = fi.ownerDocument;
+    var win = doc && doc.defaultView;
+    if (!win || !win.DataTransfer) return false;
+    var file = cdEvidenceFile(win, plan);
+    if (!file) return false;
+    try {
+      var dt = new win.DataTransfer();
+      if (!dt.items || !dt.items.add) return false;
+      dt.items.add(file);
+      fi.files = dt.files;
+    } catch (e) { return false; }
+    try {
+      fi.dispatchEvent(new win.Event("input",
+        { bubbles: true }));
+    } catch (e) {}
+    try {
+      fi.dispatchEvent(new win.Event("change",
+        { bubbles: true }));
+    } catch (e) {}
+    return true;
+  }
+
+  // An outcome judged from the LIVE page, in the
+  // Cloudflare discipline: the box is re-found and
+  // re-read at judgement time. For the fill kinds:
+  // "filled" only when the live box holds our text,
+  // "user" when it holds something that isn't ours
+  // (typed text is never overwritten), "empty" when
+  // it's there and empty, "notfound" when the form
+  // hasn't opened its section yet. The email box
+  // reports "user"/"waiting" (never filled, either
+  // way), the date box "form" when the form's own
+  // pre-fill stands, and the evidence upload
+  // "attached"/"waiting" by the form's own signals
+  // (cdEvidenceState).
+  function cdLiveOutcome(plan, kind) {
+    if (kind === "evidence") {
+      return cdEvidenceState();
+    }
+    var el = cdFindField(kind);
+    if (!el) return "notfound";
+    var v = String(el.value || "");
+    if (kind === "email") {
+      return v.trim() ? "user" : "waiting";
+    }
+    if (kind === "date") {
+      return v.trim() ? "form" : "empty";
+    }
+    var want = plan[kind] || "";
+    if (!want) return "user";
+    if (!v.trim()) return "empty";
+    var probe = kind === "url" ? want
+      : want.slice(0, 60);
+    if (!probe) return "user";
+    return v.indexOf(probe) !== -1 ? "filled" : "user";
+  }
+
+  var CD_FIELD_NAMES = {
+    url: "Offending URL", description: "Description",
+    brand: "Brand", headers: "Headers", body: "Body"
+  };
+  var CD_FILL_KINDS = ["url", "description", "brand",
+    "headers", "body"];
+
+  // The pane's lines for the walk's state, blockers
+  // first (the RC01 rule): the email gate leads while
+  // it stands (nothing else can happen until it
+  // clears), a fill the form wouldn't keep or a box
+  // the walk reached the end without ever finding
+  // leads next, and no line claims a fill the live
+  // page didn't just show. Pure — the tests drive it
+  // directly.
+  function cleandnsOutcomeLines(plan, outcomes) {
+    // v1.0.119 (RC08, the say-it-once ruling): the
+    // RC07 tail — "Your email box … are yours" — is
+    // GONE in both its shapes: it restated, under
+    // every state, facts the standing guide lines
+    // state once. sub2 is always empty now. The
+    // state lines below report only what the live
+    // page just showed: the email gate standing, a
+    // fill gone wrong, the count filled, the
+    // evidence phase. The waiting headline no longer
+    // repeats that the email box is never filled
+    // (the standing first line says it); the filled
+    // headline counts instead of re-listing the
+    // boxes (the standing second line names them);
+    // the evidence lines report the attach's phase
+    // without re-coaching the step (the standing
+    // third line carries the coaching and the pane
+    // fallback's instructions).
+    if (outcomes.email === "waiting") {
+      return { lead: "The form is waiting on your " +
+          "email address: it shows one section at a " +
+          "time and will not open the next until " +
+          "that box is filled.",
+        sub1: "", sub2: "" };
+    }
+    var blockers = [];
+    CD_FILL_KINDS.forEach(function (kind) {
+      if (!plan[kind]) return;
+      if (outcomes[kind] === "failed") {
+        blockers.push("I tried to fill the " +
+          CD_FIELD_NAMES[kind] + " box, but the form " +
+          "wouldn\u2019t keep the text \u2014 its " +
+          "prepared copy is in the field steps in " +
+          "the Gmail panel.");
+      } else if (outcomes[kind] === "notfound" &&
+          outcomes.reachedEnd) {
+        blockers.push("I couldn\u2019t find the " +
+          "form\u2019s " + CD_FIELD_NAMES[kind] +
+          " box \u2014 its prepared copy is in the " +
+          "field steps in the Gmail panel.");
+      }
+    });
+    if (blockers.length) {
+      return { lead: blockers[0],
+        sub1: blockers[1] || "", sub2: "" };
+    }
+    var filled = [];
+    CD_FILL_KINDS.forEach(function (kind) {
+      if (outcomes[kind] === "filled") {
+        filled.push(CD_FIELD_NAMES[kind]);
+      }
+    });
+    var lead;
+    if (filled.length) {
+      lead = "I filled " + filled.length + " of " +
+        "the form\u2019s boxes.";
+    } else {
+      lead = "The form\u2019s boxes are in hand " +
+        "\u2014 nothing needed filling from me so far.";
+    }
+    var sub1 = "";
+    if (outcomes.evidence === "attached") {
+      sub1 = "The evidence file is attached. The " +
+        "form is ready \u2014 review it, then submit.";
+    } else if (outcomes.evidence === "waiting") {
+      // The evidence line follows the attach's
+      // phase, which the watch computes: the guide
+      // attaching it, the pane offer when the form
+      // wouldn't take it, or — only when the stash
+      // carried no original — the by-hand attach
+      // the standing lines coach.
+      if (outcomes.evidencePhase === "fallback") {
+        sub1 = "The form wouldn\u2019t take the " +
+          "evidence file from me.";
+      } else if (plan.original) {
+        sub1 = "Attaching the original message as " +
+          "the evidence file\u2026";
+      } else {
+        sub1 = "The Evidence step still needs its " +
+          "file \u2014 the form will not submit " +
+          "without it.";
+      }
+    }
+    return { lead: lead, sub1: sub1, sub2: "" };
+  }
+
+  // The walked confirmation modal's own words:
+  // "Thank you for your abuse report." / "Retain this
+  // report ID for your records:".
+  function cdConfirmationPresent() {
+    var t = (document.body &&
+      document.body.textContent) || "";
+    return /thank you for your abuse report/i.test(t) ||
+      /retain this report id/i.test(t);
+  }
+
+  // A VISIBLE reCAPTCHA challenge: the challenge
+  // iframe (the bframe) on screen at challenge size,
+  // or the challenge's own instruction text. The mere
+  // checkbox widget is not a challenge — it never
+  // stops the guide; a challenge popup does.
+  function cdCaptchaChallengePresent() {
+    var frames = document.querySelectorAll("iframe");
+    for (var i = 0; i < frames.length; i++) {
+      var src = frames[i].getAttribute("src") || "";
+      if (src.indexOf("recaptcha") === -1) continue;
+      if (!isVisible(frames[i])) continue;
+      var r = frames[i].getBoundingClientRect();
+      if (r.width >= 250 && r.height >= 150) {
+        return true;
+      }
+    }
+    var t = (document.body &&
+      document.body.innerText) || "";
+    return /select all images|select all squares|click verify once there are none left/i
+      .test(t);
+  }
+
+  // The form's Continue button: visible, enabled, and
+  // carrying exactly the walked text (cdContinueText
+  // is the only gate — a "Submit" or "Cancel" button
+  // can never be returned here). Disabled buttons are
+  // skipped: the form holds Continue disabled until
+  // the visible section validates, and a disabled
+  // button is the form saying "not yet", not a target.
+  function cdFindContinue() {
+    var els = document.querySelectorAll(
+      "button, [role='button'], input[type='button']");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!isVisible(el) || el.disabled) continue;
+      if (el.getAttribute &&
+          el.getAttribute("aria-disabled") === "true") {
+        continue;
+      }
+      var text = el.tagName === "INPUT"
+        ? (el.value || "") : (el.textContent || "");
+      if (cdContinueText(text)) return el;
+    }
+    return null;
+  }
+
+  function guideCleandns(stash) {
+    var payload = (stash && stash.cleandns) || null;
+    if (!payload) {
+      // The page was opened without the panel's stash
+      // (a typed URL, an expired case): stand down
+      // gracefully, like every lane.
+      // v1.0.116 (RC05): the line names BOTH of the
+      // panel's Porkbun form buttons — RC04 named only
+      // the Registrar section's kit, but on a message
+      // whose sender Registrar section is suppressed
+      // (the RC04 test specimen) that kit never
+      // renders, and the payload domain's Registrar
+      // leg is the only door there is.
+      Diag.set("lead", "I don\u2019t have a case " +
+        "loaded for this form. Open the message in " +
+        "Gmail and use one of Spam Avenger\u2019s " +
+        "Porkbun form buttons \u2014 the Registrar " +
+        "section\u2019s kit, or the Registrar leg " +
+        "under the payload domain \u2014 each brings " +
+        "the report with it.");
+      Diag.debug("cleandns: no cleandns payload in " +
+        "the stash \u2014 standing down");
+      return;
+    }
+    if (location.pathname.indexOf("/porkbun/phishing")
+        !== 0) {
+      // The guide covers the phishing form only —
+      // the portal's other report types were never
+      // walked. On the chooser or another path, say
+      // so and stand down rather than filling at a
+      // form whose fields were never mapped.
+      Diag.set("lead", "This guide covers " +
+        "Porkbun\u2019s phishing form. The report " +
+        "from Gmail belongs on that form \u2014 the " +
+        "portal\u2019s front page offers it under " +
+        "Phishing.");
+      Diag.debug("cleandns: not the phishing form " +
+        "\u2014 standing down");
+      return;
+    }
+    var plan = cleandnsPlan(stash);
+    Diag.set("lead", "Your Porkbun report is " +
+      "loaded \u2014 walking the form with you.");
+    Diag.set("sub1", plan.from
+      ? "Message from: " + plan.from : "");
+    Diag.set("sub2", "");
+    // A builder function, like every other lane (the
+    // v1.0.88 slip — passing the built node — must
+    // not regress here). v1.0.118 (RC07): the builder
+    // also reads the watch's extraState — when the
+    // evidence attach doesn't register, the watch
+    // flips evidenceFallback and re-registers this
+    // same builder, and the re-rendered region gains
+    // the evidence file itself (buildCdEvidenceOffer).
+    var extraState = { evidenceFallback: false };
+    Diag.setExtra(function () {
+      return buildCleandnsExtra(plan, extraState);
+    });
+    Diag.debug("cleandns: guide up; watching the form");
+    watchCleandns(plan, extraState);
+  }
+
+  // The watch: a half-second poll under a 15-minute
+  // cap, in the Cloudflare watch's shape, adapted to
+  // a form that reveals itself section by section.
+  // Each tick (1) checks for the confirmation — it
+  // outranks everything and ends the watch; (2) stops
+  // cold while a reCAPTCHA challenge is on screen;
+  // (3) fills any revealed fill box that stands empty
+  // (a box holding the user's own text is never
+  // overwritten; a box the form cleared on a
+  // re-render is refilled, up to 3 attempts per box);
+  // (4) once everything the form currently shows is
+  // settled, clicks Continue — at most once per
+  // distinct visible-field set, so a form that refuses
+  // to advance is never hammered — to reveal the next
+  // section; (5) keeps the pane's lines judged from
+  // the live page, rewritten only when they change.
+  function watchCleandns(plan, extraState) {
+    var deadline = Date.now() + 15 * 60 * 1000;
+    var attempts = { url: 0, description: 0,
+      brand: 0, headers: 0, body: 0 };
+    var working = { url: false, description: false,
+      brand: false, headers: false, body: false };
+    var linesKey = "";
+    var ticks = 0;
+    var reachedEnd = false;
+    var lastContinueAt = 0;
+    var lastSig = "";
+    var stashCleared = false;
+    // v1.0.118 (RC07): the evidence attach's state —
+    // attempts spent (capped at 2), the last attempt's
+    // time (the retry spacing and the fallback's
+    // settle window both read it), and the phase the
+    // outcome lines speak: "attaching" while the
+    // guide is on it, "fallback" once the form has
+    // had its chances and the file moves into the
+    // pane, "manual" when the stash carried no
+    // original and the attach was never the guide's
+    // to make.
+    var attachTries = 0;
+    var attachLastAt = 0;
+    var attachPhase = "";
+    var timer = setInterval(function () {
+      if (Date.now() > deadline) {
+        clearInterval(timer);
+        return;
+      }
+      ticks++;
+      if (cdConfirmationPresent()) {
+        clearInterval(timer);
+        clearStash();
+        Diag.set("lead", "Porkbun has your " +
+          "report \u2713");
+        Diag.set("sub1", "Save the report ID the " +
+          "form showed you \u2014 with your email " +
+          "address it is how you check the " +
+          "report\u2019s status on this portal.");
+        Diag.set("sub2", "");
+        Diag.debug("cleandns: confirmation on " +
+          "screen \u2014 watch done");
+        return;
+      }
+      if (cdCaptchaChallengePresent()) {
+        if (linesKey !== "captcha") {
+          linesKey = "captcha";
+          // v1.0.119 (RC08): no second "that one's
+          // yours" — the standing challenge line in
+          // the guide lines is the one telling.
+          Diag.set("lead", "The form is showing " +
+            "its human check \u2014 the guide is paused " +
+            "while it\u2019s up.");
+          Diag.set("sub1", "");
+          Diag.set("sub2", "");
+          Diag.debug("cleandns: reCAPTCHA challenge " +
+            "on screen \u2014 guide paused");
+        }
+        return;
+      }
+      CD_FILL_KINDS.forEach(function (kind) {
+        if (working[kind]) return;
+        if (!plan[kind]) return;
+        if (attempts[kind] >= 3) return;
+        if (cdLiveOutcome(plan, kind) !== "empty") {
+          return;
+        }
+        var el = cdFindField(kind);
+        if (!el) return;
+        working[kind] = true;
+        attempts[kind]++;
+        setVerified(el, plan[kind], function () {
+          working[kind] = false;
+        });
+      });
+      var outcomes = { reachedEnd: reachedEnd };
+      ["email", "date", "evidence"].forEach(
+        function (kind) {
+          outcomes[kind] = cdLiveOutcome(plan, kind);
+        });
+      CD_FILL_KINDS.forEach(function (kind) {
+        var o = cdLiveOutcome(plan, kind);
+        if (o === "empty" && attempts[kind] >= 3 &&
+            !working[kind]) {
+          o = "failed";
+        }
+        outcomes[kind] = o;
+      });
+      if (outcomes.evidence !== "notfound") {
+        reachedEnd = true;
+      }
+      outcomes.reachedEnd = reachedEnd;
+      // The evidence attach (v1.0.118, RC07): once
+      // the evidence section stands revealed and
+      // still waits, hand the form the stashed
+      // original — at most two attempts, spaced so
+      // the form's uploader has settled between them,
+      // each judged on LATER ticks from the live page
+      // (cdEvidenceState), never on the dispatch. If
+      // the form still waits after the last attempt
+      // has had its settle window, the phase flips to
+      // fallback and the file itself moves into the
+      // pane (the extra region re-renders with the
+      // drag chip and the Save button); if the user
+      // then lands it by hand, the offer stands down
+      // again. With no original in the stash there is
+      // nothing to attempt: the phase is manual from
+      // the start and the coached line speaks.
+      if (outcomes.evidence === "waiting" &&
+          plan.original) {
+        if (attachTries < 2 &&
+            Date.now() - attachLastAt >= 2000 &&
+            cdEvidenceRevealed()) {
+          attachTries++;
+          attachLastAt = Date.now();
+          var dispatched = false;
+          try {
+            dispatched = cdAttachEvidence(plan);
+          } catch (e) {}
+          Diag.debug("cleandns: evidence attach " +
+            "attempt " + attachTries + (dispatched
+              ? " dispatched" : " could not dispatch"));
+        }
+        attachPhase = (attachTries >= 2 &&
+          Date.now() - attachLastAt >= 3000)
+          ? "fallback" : "attaching";
+      } else if (outcomes.evidence === "waiting") {
+        attachPhase = "manual";
+      } else {
+        attachPhase = "";
+      }
+      outcomes.evidencePhase = attachPhase;
+      if (attachPhase === "fallback" &&
+          extraState && !extraState.evidenceFallback) {
+        extraState.evidenceFallback = true;
+        Diag.setExtra(function () {
+          return buildCleandnsExtra(plan, extraState);
+        });
+        Diag.debug("cleandns: the attach did not " +
+          "register — the file is offered in the pane");
+      }
+      if (outcomes.evidence === "attached" &&
+          extraState && extraState.evidenceFallback) {
+        extraState.evidenceFallback = false;
+        Diag.setExtra(function () {
+          return buildCleandnsExtra(plan, extraState);
+        });
+        Diag.debug("cleandns: evidence attached — " +
+          "the pane offer stands down");
+      }
+      // The Continue pass: advance only when every
+      // box the form currently shows is settled — the
+      // email gate first (the form starts there and
+      // nothing can move until the user fills it),
+      // then each revealed fill box filled, the
+      // user's own, or honestly failed.
+      var anyWorking = CD_FILL_KINDS.some(
+        function (k) { return working[k]; });
+      var frontierSettled =
+        (outcomes.email === "user" ||
+          outcomes.email === "notfound") &&
+        CD_FILL_KINDS.every(function (kind) {
+          if (!plan[kind]) return true;
+          var o = outcomes[kind];
+          return o === "filled" || o === "user" ||
+            o === "failed" || o === "notfound";
+        });
+      if (frontierSettled && !anyWorking &&
+          Date.now() - lastContinueAt >= 1500) {
+        var sig = ["email", "url", "date",
+          "description", "brand", "headers", "body",
+          "evidence"].filter(function (k) {
+            return !!cdFindField(k);
+          }).join(",");
+        if (sig && sig !== lastSig) {
+          var btn = cdFindContinue();
+          if (btn) {
+            lastSig = sig;
+            lastContinueAt = Date.now();
+            try { btn.click(); } catch (e) {}
+            Diag.debug("cleandns: clicked Continue " +
+              "(" + sig + ")");
+          }
+        }
+      }
+      var lines = cleandnsOutcomeLines(plan, outcomes);
+      var key = lines.lead + "|" + lines.sub1 + "|" +
+        lines.sub2;
+      if (key !== linesKey) {
+        linesKey = key;
+        Diag.set("lead", lines.lead);
+        Diag.set("sub1", lines.sub1);
+        Diag.set("sub2", lines.sub2);
+        if (!stashCleared && CD_FILL_KINDS.some(
+            function (k) {
+              return outcomes[k] === "filled";
+            })) {
+          // The stash is single-use: erase it once
+          // a fill has landed, so a later visit
+          // doesn't refill from a stale case.
+          stashCleared = true;
+          clearStash();
+        }
+        Diag.debug("cleandns: outcomes email=" +
+          outcomes.email + " url=" + outcomes.url +
+          " description=" + outcomes.description +
+          " brand=" + outcomes.brand + " headers=" +
+          outcomes.headers + " body=" + outcomes.body +
+          " evidence=" + outcomes.evidence);
       }
     }, 500);
   }

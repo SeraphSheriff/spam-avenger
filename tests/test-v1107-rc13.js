@@ -81,8 +81,8 @@ function extractFn(src, name) {
 
 // ---------- identity ----------
 ok("manifest version is 1.0.88",
-  manifest.version === "1.0.88", "got " + manifest.version);
-ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC17.88 tag)",
+  manifest.version === "1.0.89", "got " + manifest.version);
+ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC20.89 tag)",
   contentSrc.indexOf('var SA_BUILD_LABEL = "";') !== -1);
 const hdrSandbox = {};
 vm.runInNewContext(extractFn(contentSrc, "saHeaderText"),
@@ -125,17 +125,19 @@ ok("flat: the draft preview boxes are gone (all three " +
   contentSrc.indexOf("sf-website-text") === -1 &&
   contentSrc.indexOf("sf-registrar-text") === -1);
 ok("flat: the website fact rows and explainer are gone " +
-  "from the email render (the same words survive in the " +
-  "link lane and Show details, which RC13 never touched)",
+  "from the email render (RC09 re-pin: the words no " +
+  "longer survive in Show details either — ruling A " +
+  "removed the rows there too; the link lane keeps its own)",
   (function () {
     // The email branch runs from the row to the
-    // no-contact else (whose facts legitimately move into
-    // Show details — the "Website domain" row opens it).
+    // no-contact else. RC13 sliced to the else's first
+    // details row ("Website domain"); RC09 removed that
+    // row, so the segment now ends at the link host
+    // section that follows the website render.
     const rowAt = contentSrc.indexOf(
       'acc.actionRow("sf-sec-website",');
     const seg = contentSrc.slice(rowAt,
-      contentSrc.indexOf(
-        'details.appendChild(mkRow("Website domain",', rowAt));
+      contentSrc.indexOf("the LINK host section", rowAt));
     return seg.indexOf("Separate from the mail host") === -1 &&
       seg.indexOf("mkRow(") === -1 &&
       seg.indexOf("ww.appendChild") === -1 &&
@@ -775,23 +777,27 @@ const NC_STASH = {
 })();
 
 // ---------- (3) the walk line + the grant page ----------
-ok("walk: the pre-click state line names the new tab",
+// RC15 re-pins: the walk's pre-click state line and
+// the whole grant page are DELETED (item 15) — these
+// pin their absence.
+ok("walk: NO pre-click state line exists (RC15 deletes " +
+  "the RC10 pointer line with the grant itself)",
   contentSrc.indexOf(
-    "these links. You\\u2019ll be asked in a new tab ") !== -1 &&
+    "these links \\u2014 the same single grant the ") === -1 &&
+  contentSrc.indexOf(
+    "these links. You\\u2019ll be asked in a new tab ") === -1 &&
   contentSrc.indexOf(
     "these links. You\\u2019ll be asked when you click.") === -1);
-ok("grant page: popup.html wraps the ordinary content " +
-  "in #sa-popup-main, outside the grant slot",
-  popupSrc.indexOf('id="sa-grant-slot"') !== -1 &&
-  popupSrc.indexOf('id="sa-grant-slot"') <
-    popupSrc.indexOf('id="sa-popup-main"') &&
-  popupSrc.indexOf('id="sa-details-slot"') >
-    popupSrc.indexOf('id="sa-popup-main"'));
-ok("grant page: demand.js slims grant mode and skips " +
-  "the details form + permission check there",
-  demandSrc.indexOf("function slimGrantPage()") !== -1 &&
-  demandSrc.indexOf('"sa-popup-main", "sa-permission-slot"') !== -1 &&
-  demandSrc.indexOf("if (!grantPage) {") !== -1);
+ok("grant page: popup.html carries NO grant slot and " +
+  "NO main wrapper — the ordinary popup stands alone (RC15)",
+  popupSrc.indexOf('id="sa-grant-slot"') === -1 &&
+  popupSrc.indexOf('id="sa-popup-main"') === -1 &&
+  popupSrc.indexOf('id="sa-details-slot"') !== -1);
+ok("grant page: demand.js carries NO grant-mode " +
+  "machinery (no slimming, no grant branch) (RC15)",
+  demandSrc.indexOf("function slimGrantPage()") === -1 &&
+  demandSrc.indexOf('"sa-popup-main", "sa-permission-slot"') === -1 &&
+  demandSrc.indexOf("if (!grantPage) {") === -1);
 (function () {
   function loadDemand(search) {
     const removed = [];
@@ -814,18 +820,21 @@ ok("grant page: demand.js slims grant mode and skips " +
     vm.runInNewContext(demandSrc, sandbox);
     return { api: sandbox.module.exports, removed: removed };
   }
+  // RC15 re-pins: the grant-page API is gone entirely —
+  // a ?sa-grant=hosts open is now just a popup open.
   const g = loadDemand("?sa-grant=hosts");
-  ok("grant page: isGrantPage reads the query parameter",
-    g.api.isGrantPage() === true);
-  ok("grant page: slimming removes the main content and " +
-    "the permission slot — never the grant slot",
-    g.api.slimGrantPage() === true &&
-    JSON.stringify(g.removed) === JSON.stringify(
-      ["sa-popup-main", "sa-permission-slot"]));
+  ok("grant page: demand.js exports no grant-page " +
+    "machinery at all (RC15)",
+    typeof g.api.isGrantPage === "undefined" &&
+    typeof g.api.slimGrantPage === "undefined");
+  ok("grant page: a ?sa-grant=hosts open removes " +
+    "nothing — there is no grant mode to enter (RC15)",
+    g.removed.length === 0);
   const p = loadDemand("");
-  ok("grant page: a plain popup open slims nothing",
-    p.api.isGrantPage() === false &&
-    p.api.slimGrantPage() === false &&
+  ok("grant page: a plain popup open is likewise " +
+    "untouched (the machinery is simply absent) (RC15)",
+    typeof p.api.isGrantPage === "undefined" &&
+    typeof p.api.slimGrantPage === "undefined" &&
     p.removed.length === 0);
 })();
 ok("popup legend: the four grammar lines, matching the " +

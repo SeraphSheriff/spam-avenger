@@ -309,7 +309,7 @@ ok("buildComplaint still builds for a hyperscaler (panel suppresses it)",
 // flat actionRow now, not a green section.)
 const kitStart = contentSrc.indexOf("var formLane = null;");
 const emailStart = contentSrc.indexOf(
-  'acc.actionRow("sf-sec-complaint",');
+  'var compRow = acc.actionRow("sf-sec-complaint",');
 ok("form-lane resolution exists inside the complaint branch",
   kitStart !== -1 && emailStart !== -1 && kitStart < emailStart &&
   kitStart > contentSrc.indexOf("if (a.complaint) {"));

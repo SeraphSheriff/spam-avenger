@@ -71,16 +71,19 @@ global.fetch = function () {
 // ---------- package identity ----------
 ok("manifest: version is 1.0.95 (internal build for " +
    "the v1.0.88 RC01 package)",
-  manifest.version === "1.0.88");
+  manifest.version === "1.0.89");
 const labelMatch = contentSrc.match(
   /var SA_BUILD_LABEL = "([^"]*)";/);
 ok("label: SA_BUILD_LABEL is \"RC01\" — the red header " +
    "bar shows the RC tag while this build is tested",
   !!labelMatch && labelMatch[1] === "");
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
 ok("manifest: host_permissions at 19 (v1.0.107 adds report.netcraft.com for the Netcraft guide) — the walk " +
    "rides the https://*/* + http://*/* grants, which " +
    "v1.0.100 moved to optional_host_permissions",
-  (manifest.host_permissions || []).length === 19);
+  (manifest.host_permissions || []).length === 22);
 ok("manifest: permissions still storage-only",
   JSON.stringify(manifest.permissions) === '["storage"]');
 

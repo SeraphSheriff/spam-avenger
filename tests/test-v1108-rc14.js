@@ -87,8 +87,8 @@ function extractFn(src, name) {
 
 // ---------- identity ----------
 ok("manifest version is 1.0.88",
-  manifest.version === "1.0.88", "got " + manifest.version);
-ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC17.88 tag)",
+  manifest.version === "1.0.89", "got " + manifest.version);
+ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC20.89 tag)",
   contentSrc.indexOf('var SA_BUILD_LABEL = "";') !== -1);
 const hdrSandbox = {};
 vm.runInNewContext(extractFn(contentSrc, "saHeaderText"),
@@ -748,7 +748,7 @@ function urlTokens(text) {
     ev.indexOf("@") === -1);
   ok("netcraft evidence: the ask and the compact facts " +
     "block ride — review / block in feeds / takedown, " +
-    "brand, registrar, registration date, host IP/org",
+    "brand, registrar, registration date, host org",
     ev.indexOf("I ask Netcraft to review it, block " +
       "it in its anti-phishing feeds, and pursue " +
       "takedown") !== -1 &&
@@ -756,7 +756,15 @@ function urlTokens(text) {
     ev.indexOf("NICENIC INTERNATIONAL GROUP CO., " +
       "LIMITED") !== -1 &&
     ev.indexOf("2026-11-30") !== -1 &&
-    ev.indexOf("46.151.182.209") !== -1 &&
+    // RC17 re-pin (v1.0.130, superseding RC16's):
+    // the host IP is OUT of the text entirely — no
+    // "Host IP address:" line, the address in no
+    // form, bare or bracketed (queued-fixes.md
+    // item 17); the full audit lives in the RC17
+    // test. The host org rides on its own line.
+    ev.indexOf("Host IP address") === -1 &&
+    ev.indexOf("46[.]151[.]182[.]209") === -1 &&
+    ev.indexOf("46.151.182.209") === -1 &&
     ev.indexOf("Example Host Ltd") !== -1);
   const evCf = SA.buildPayloadNetcraftEvidence(
     NC5_A, nc5Row({ hostInfo: null, hostCloudflare: true }));
@@ -1063,93 +1071,57 @@ function extraTexts(node, out) {
 })();
 
 // ---------- (6) one permission, one ask ----------
-(function () {
-  const start = contentSrc.indexOf("var saGrantListeners");
-  const fireSrc = extractFn(contentSrc, "saFireHostGranted");
-  const seg = (start === -1 || !fireSrc) ? ""
-    : contentSrc.slice(start,
-        contentSrc.indexOf(fireSrc) + fireSrc.length);
-  const api = vm.runInNewContext(seg +
-    "\n;({ on: saOnHostGranted, fire: saFireHostGranted });",
-    {});
-  const ran = [];
-  // One render's two asks register under the SAME key —
-  // the shape the panel actually builds.
-  api.on("msg-A", function () { ran.push("probe"); });
-  api.on("msg-A", function () { ran.push("walk"); });
-  api.fire("msg-A");
-  ok("grant registry: firing one render's key runs " +
-    "BOTH its asks' hooks, once each",
-    JSON.stringify(ran) === JSON.stringify(
-      ["probe", "walk"]),
-    ran.join(","));
-  api.fire("msg-A");
-  ok("grant registry: the hooks are one-shot — a " +
-    "second fire runs nothing",
-    ran.length === 2);
-  api.on("msg-B", function () { ran.push("other"); });
-  api.on("msg-C", function () { ran.push("cee"); });
-  api.fire("msg-B");
-  ok("grant registry: registering a newer render " +
-    "supersedes the older renders' listeners (msg-B's " +
-    "hook was dropped when msg-C registered)",
-    ran.indexOf("other") === -1 && ran.length === 2);
-  api.fire("msg-C");
-  ok("grant registry: the newest render's hook is " +
-    "the one that survives to fire",
-    JSON.stringify(ran) === JSON.stringify(
-      ["probe", "walk", "cee"]),
-    ran.join(","));
-})();
-(function () {
-  const refresh = extractFn(contentSrc,
-    "refreshAfterHostGrant");
-  ok("grant refresh: one coordinator — it records the " +
-    "grant, fires the asks' hooks, re-runs the lane " +
-    "gating against the open message, and re-settles " +
-    "the classification",
-    refresh.indexOf("a.hostAccess = true;") !== -1 &&
-    refresh.indexOf("saFireHostGranted(msgKey);") !== -1 &&
-    refresh.indexOf("runLaneGating()") !== -1 &&
-    refresh.indexOf("applyClassification(true)") !== -1 &&
-    refresh.indexOf("applyGrantGatingDelta();") !== -1);
-  ok("grant refresh: the deferral is GONE — the old " +
-    "'will run on the next message you open' line " +
-    "exists nowhere in content.js",
-    contentSrc.indexOf("will run on the next message " +
-      "you open") === -1 &&
-    contentSrc.indexOf("Permission granted \u2014 the " +
-      "website checks will run") === -1);
-  const probeAt = contentSrc.indexOf(
-    "probeGrantBtn.addEventListener");
-  const probeSeg = probeAt === -1 ? "" :
-    contentSrc.slice(probeAt, probeAt + 700);
-  ok("grant refresh: the website-check box registers " +
-    "its own removal and its grant runs the refresh",
-    contentSrc.indexOf("blockedNotes.indexOf(probeBox)") !== -1 &&
-    probeSeg.indexOf("refreshAfterHostGrant();") !== -1);
-  const ask = extractFn(contentSrc, "askThenWalk");
-  ok("grant refresh: the walk's grant runs the same " +
-    "refresh (then walks, as it always did)",
-    ask.indexOf("refreshAfterHostGrant();") !== -1 &&
-    ask.indexOf("refreshAfterHostGrant();") <
-      ask.indexOf("runWalk();"));
-  ok("grant refresh: the walk's ask also clears on a " +
-    "grant it didn't start, and a focus re-check is " +
-    "registered for this render",
-    contentSrc.indexOf("saOnHostGranted(msgKey, function () {\n" +
-      "        walkPermNote.style.display") !== -1 &&
-    contentSrc.indexOf('window.addEventListener("focus", ' +
-      "saGrantFocusRecheck);") !== -1);
-  ok("grant refresh: the ungranted behavior is " +
-    "unchanged — the probe box still renders only on " +
-    "an explicit not-granted answer, and the walk gate " +
-    "still asks first",
-    contentSrc.indexOf("if (a.hostAccess === false && " +
-      "a.senderDomain &&") !== -1 &&
-    extractFn(contentSrc, "saWalkGate").indexOf(
-      'granted === false ? "ask" : "run"') !== -1);
-})();
+// RC15 re-pins: the section's subject — the grant
+// registry and the post-grant refresh — is DELETED
+// outright (queued-fixes.md item 15). The ten checks
+// below pin the absence; the walk's unconditional
+// render-time catch is the only survivor.
+ok("grant registry: the listener registry is deleted " +
+  "— no registry, no registration, no fire (RC15)",
+  contentSrc.indexOf("var saGrantListeners") === -1 &&
+  contentSrc.indexOf("function saOnHostGranted") === -1 &&
+  contentSrc.indexOf("function saFireHostGranted") === -1);
+ok("grant registry: no host-grant-result message " +
+  "listener remains in the panel (RC15)",
+  contentSrc.indexOf("host-grant-result") === -1);
+ok("grant registry: no focus re-check is registered " +
+  "for a grant return (RC15)",
+  contentSrc.indexOf("saGrantFocusRecheck") === -1);
+ok("grant registry: the panel-level access probe is " +
+  "deleted — no saHostAccess anywhere (RC15)",
+  contentSrc.indexOf("saHostAccess") === -1);
+ok("grant refresh: the refresh coordinator is deleted " +
+  "— no refreshAfterHostGrant, no grant-gating delta " +
+  "(RC15)",
+  contentSrc.indexOf("refreshAfterHostGrant") === -1 &&
+  contentSrc.indexOf("applyGrantGatingDelta") === -1);
+ok("grant refresh: the deferral is GONE — the old " +
+  "'will run on the next message you open' line " +
+  "exists nowhere in content.js",
+  contentSrc.indexOf("will run on the next message " +
+    "you open") === -1 &&
+  contentSrc.indexOf("Permission granted \u2014 the " +
+    "website checks will run") === -1);
+ok("grant refresh: the ONE ask is deleted — no " +
+  "ensureGrantAsk, no suspended-item removal, no ask " +
+  "call (RC15)",
+  contentSrc.indexOf("ensureGrantAsk") === -1 &&
+  contentSrc.indexOf("removeSuspendedItem") === -1 &&
+  contentSrc.indexOf("saAskHostAccess") === -1);
+ok("grant refresh: the walk runs unconditionally — " +
+  "its render-time catch is a plain call, and no " +
+  "ask-then-walk flow exists (RC15)",
+  contentSrc.indexOf("if (!walkRan) {") !== -1 &&
+  contentSrc.indexOf("var walkRan = false;") !== -1 &&
+  extractFn(contentSrc, "askThenWalk") === "");
+ok("grant refresh: no walk permission note exists to " +
+  "hide on a grant — the note itself is deleted (RC15)",
+  contentSrc.indexOf("walkPermNote") === -1);
+ok("grant refresh: no ungranted behavior remains — " +
+  "no hostAccess flag is read and no walk gate " +
+  "exists (RC15)",
+  contentSrc.indexOf("a.hostAccess") === -1 &&
+  contentSrc.indexOf("saWalkGate") === -1);
 
 console.log("\n" + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

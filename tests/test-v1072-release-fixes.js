@@ -60,7 +60,7 @@ function count(hay, needle) {
 // ---------- version discipline ----------
 ok("manifest version STAYS 1.0.72 (the fixed build IS the " +
    "first public 1.0.72)",
-  manifest.version === "1.0.88", manifest.version);
+  manifest.version === "1.0.89", manifest.version);
 
 // ---------- fix 1: the info-only sections are gone ----------
 ok("no wInfoSec anywhere (website info section deleted)",
@@ -102,17 +102,29 @@ const traceSlice = (traceStart === -1 || traceEnd === -1) ? ""
   : contentSrc.slice(traceStart, traceEnd);
 ok("trace sections located for the row pins",
   traceStart !== -1 && traceEnd > traceStart);
+// RC09 re-pin (v1.0.120): ruling A removes the Website
+// rows from Show details entirely — on a spoofed message
+// they printed the victim's own domain and their host's
+// abuse contact. The 1.0.72 presence pins below are now
+// absence pins; the trace itself (and the suppression it
+// feeds) is untouched, and the Link rows further down —
+// a different lane's facts — still stand.
 ["Website domain", "Website host", "Website owned by"].forEach(function (lbl) {
-  ok("details row appended by the trace: " + lbl,
-    traceSlice.indexOf('details.appendChild(mkRow("' + lbl + '"') !== -1);
+  ok("details row GONE (RC09): " + lbl + " is not appended " +
+     "by the trace",
+    traceSlice.indexOf('details.appendChild(mkRow("' + lbl + '"') === -1);
 });
-ok("details row: Website IP keeps the checked date, mono like " +
-   "the green section's row",
-  traceSlice.indexOf('details.appendChild(mkRow("Website IP", w.ip +') !== -1 &&
-  traceSlice.indexOf('" (checked " + w.checkedDate + ")"') !== -1);
-ok("details row: Website abuse contact reads not published",
-  traceSlice.indexOf('details.appendChild(mkRow("Website abuse contact",') !== -1 &&
-  traceSlice.indexOf('"not published"));') !== -1);
+ok("details row GONE (RC09): no Website IP row, no checked " +
+   "date, anywhere in the trace render",
+  traceSlice.indexOf('details.appendChild(mkRow("Website IP"') === -1 &&
+  traceSlice.indexOf('" (checked " + w.checkedDate + ")"') === -1);
+ok("details row GONE (RC09): no Website abuse contact row " +
+   "in the trace render",
+  traceSlice.indexOf('details.appendChild(mkRow("Website abuse contact",') === -1);
+ok("the suppression the rows rode with is untouched (RC09): " +
+   "the spoof gate note still renders",
+  traceSlice.indexOf('placeGateNote("Website host and Registrar:",') !== -1 &&
+  traceSlice.indexOf("SPOOF_DOMAIN_EXPLANATION") !== -1);
 ["Link page", "Link domain", "Link host", "Link owned by"].forEach(function (lbl) {
   ok("details row appended by the trace: " + lbl,
     traceSlice.indexOf('details.appendChild(mkRow("' + lbl + '"') !== -1);
@@ -123,27 +135,29 @@ ok("details row: Link IP carries the IP (checked date like " +
 ok("details row: Link abuse contact reads not published",
   traceSlice.indexOf('details.appendChild(mkRow("Link abuse contact",') !== -1);
 // Round-2 note (internal build .73): the spoof-suppression
-// branch at the top of the trace render appends the same
-// Website rows (traced facts stay in Show details when both
-// domain lanes are suppressed), so the else-branch instance
-// pinned here is now the LAST occurrence.
-ok("website rows sit in the no-complaint else-branch (after " +
-   "the green section's textarea, before the registrar block)",
-  traceSlice.lastIndexOf('mkRow("Website domain"') >
-    traceSlice.indexOf('"sf-website-text"') &&
-  traceSlice.lastIndexOf('mkRow("Website domain"') <
-    traceSlice.indexOf("var ri = a.registrarInfo"));
+// branch at the top of the trace render appended the same
+// Website rows, so the else-branch instance was the LAST
+// occurrence. RC09 (v1.0.120) removes BOTH appends — the
+// pin is now a whole-slice absence.
+ok("website rows are gone from the whole trace render " +
+   "(RC09: neither the spoof branch nor the else-branch " +
+   "appends them to details — the link lane's own " +
+   "section rows are a different container and stay)",
+  traceSlice.indexOf('details.appendChild(mkRow("Website domain"') === -1 &&
+  traceSlice.indexOf('details.appendChild(mkRow("Website IP"') === -1);
 ok("link rows sit in the no-complaint else-branch (after the " +
    "green section's textarea, before the registrar block)",
   traceSlice.indexOf('mkRow("Link page"') >
     traceSlice.indexOf('"sf-link-text"') &&
   traceSlice.indexOf('mkRow("Link page"') <
     traceSlice.indexOf("var ri = a.registrarInfo"));
-ok("host rows stay conditional (only when not \"unknown\"), " +
-   "owned-by rows only when an org is present",
-  traceSlice.indexOf('if (w.host && w.host !== "unknown")') !== -1 &&
+ok("link host rows stay conditional (only when not " +
+   "\"unknown\"), owned-by rows only when an org is " +
+   "present — and the website (w) conditionals are gone " +
+   "with their rows (RC09)",
+  traceSlice.indexOf('if (w.host && w.host !== "unknown")') === -1 &&
   traceSlice.indexOf('if (lh.host && lh.host !== "unknown")') !== -1 &&
-  traceSlice.indexOf("if (w.org)") !== -1 &&
+  traceSlice.indexOf("if (w.org)") === -1 &&
   traceSlice.indexOf("if (lh.org)") !== -1);
 
 // ---------- fix 1: the legend never promised the info lanes ----------

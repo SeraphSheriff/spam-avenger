@@ -90,7 +90,7 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest ----------
-ok("manifest: version is 1.0.81", manifest.version === "1.0.88");
+ok("manifest: version is 1.0.81", manifest.version === "1.0.89");
 
 // ---------- lib: the lane ----------
 const lane = analyze.registrarFormLane;
@@ -189,7 +189,7 @@ ok("content: v1.0.83 \u2014 the kits render ONE merged " +
    "its own branch",
   contentSrc.indexOf("function regActionsBox(kit, lane)") !== -1 &&
   contentSrc.indexOf('kit === "brandfocus"') !== -1 &&
-  contentSrc.indexOf("rw.appendChild(regActionsBox(regKit, regFormLane))") !== -1);
+  contentSrc.indexOf("rKitNodes.push(regActionsBox(regKit, regFormLane))") !== -1);
 // v1.0.83: the note and the "Walking their form" guide
 // merged into the one box. Its BrandFocus content is
 // Michael's approved copy verbatim: the heading and

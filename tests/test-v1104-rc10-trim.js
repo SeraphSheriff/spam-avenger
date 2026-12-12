@@ -50,8 +50,8 @@ const emailSlice = slice("function payloadEmailBlock",
 
 // ---------- identity ----------
 ok("manifest version is 1.0.88",
-  manifest.version === "1.0.88", "got " + manifest.version);
-ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC17.88 tag)",
+  manifest.version === "1.0.89", "got " + manifest.version);
+ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC20.89 tag)",
   contentSrc.indexOf('var SA_BUILD_LABEL = "";') !== -1);
 
 // ---------- cut 1: the Advertised box ----------
@@ -71,8 +71,10 @@ ok("payload email blocks render no Abuse contact row " +
   emailSlice.length > 0 &&
   emailSlice.indexOf('mkRow("Abuse contact"') === -1);
 ok("the Registrar leg heading survives (the lanes below " +
-   "still need their label)",
-  rowSlice.indexOf('h("b", null, "Registrar")') !== -1);
+   "still need their label) — RC09 re-pin: it now carries " +
+   "the domain on the same line",
+  rowSlice.indexOf('h("b", null, "Registrar")') === -1 &&
+  rowSlice.indexOf('"Registrar: " + pd.domain') !== -1);
 ok("the freshness tell survives the cut",
   rowSlice.indexOf("fresh-domain fraud tell.") !== -1);
 
@@ -98,24 +100,35 @@ ok("the Cloudflare form button survives and the " +
     "Copy evidence & open the Cloudflare abuse form") !== -1);
 
 // ---------- shrink 5: the walk one-liner ----------
-ok("walk explainer is the RC10 one-liner",
-  secSlice.indexOf("Follows each link\\u2019s redirects to find the ") !== -1 &&
-  secSlice.indexOf("real destination, and traces any new domain it ") !== -1 &&
-  secSlice.indexOf("finds. Pings the site\\u2019s server.") !== -1);
+ok("walk explainer rides in the walk area's collapsed " +
+  "details (1.0.89-RC10), text unchanged from the RC10 " +
+  "one-liner",
+  secSlice.indexOf("Follows each link\\u2019s redirects to find ") !== -1 &&
+  secSlice.indexOf("the real destination, and traces any new ") !== -1 &&
+  secSlice.indexOf("domain it finds. Pings the site\\u2019s ") !== -1 &&
+  secSlice.indexOf("What the walk does \\u2014 click for details") !== -1);
 ok("the old walk paragraph is gone",
   contentSrc.indexOf("A link can hide its real destination") === -1);
-ok("the pre-click permission line names the new tab " +
-  "(v1.0.107/RC13 supersedes the byte-untouched RC06 copy: " +
-  "the ask opens the grant tab, and the line says so)",
-  secSlice.indexOf("Needs permission to visit the sites behind ") !== -1 &&
+// RC15 re-pin (of the RC10 re-pin): the pre-click
+// permission line is DELETED outright — no grant
+// exists to point at; the walk area renders with no
+// state line at all (item 15).
+ok("the pre-click permission line is GONE (1.0.89-RC15: " +
+  "no grant exists — the walk area carries no state line)",
+  secSlice.indexOf("Needs permission to visit the sites behind ") === -1 &&
   secSlice.indexOf(
-    "these links. You\\u2019ll be asked in a new tab ") !== -1 &&
+    "the same single grant the ") === -1 &&
+  secSlice.indexOf(
+    "these links. You\\u2019ll be asked in a new tab ") === -1 &&
   secSlice.indexOf(
     "these links. You\\u2019ll be asked when you click.") === -1);
-ok("the RC08 declined box and its grant button survive",
-  secSlice.indexOf("sf-walk-perm-box") !== -1 &&
+ok("the RC08 declined box and its grant button are " +
+  "GONE (1.0.89-RC10: one grant surface; the declined " +
+  "outcome lives in the one ask)",
+  secSlice.indexOf("sf-walk-perm-box") === -1 &&
+  secSlice.indexOf("sf-walk-grant") === -1 &&
   secSlice.indexOf(
-    "Grant Spam Avenger permission and walk") !== -1);
+    "Grant Spam Avenger permission and walk") === -1);
 
 // ---------- the explicit keeps ----------
 ok("the send-as note no longer renders in payload email " +

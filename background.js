@@ -226,118 +226,15 @@
   }
   refreshGmailBadge();
 
-  // v1.0.100: the all-sites grant is OPTIONAL now. Through
-  // v1.0.99 the manifest's host_permissions carried
-  // https://*/* + http://*/* — every install held access to
-  // every website from day one, although only two features
-  // spend it: the redirect walk and the site probe below
-  // (both fetch arbitrary hosts). The wildcards now live in
-  // optional_host_permissions, and the panel asks for them
-  // only when the user clicks one of those two features.
-  // The panel is a content script and content scripts have
-  // no permissions API in either browser, so the panel
-  // asks HERE: contains() is answered from this worker,
-  // and the request itself is fired by the grant page (the
-  // toolbar popup, popup.html, opened in a tab — an
-  // extension page, where a click is a user gesture and
-  // permissions.request genuinely prompts; a request from
-  // this worker would carry no gesture — Firefox refuses
-  // those outright, and a service worker has no UI surface
-  // for Chrome's prompt either).
-  var HOST_ACCESS = { origins: ["https://*/*", "http://*/*"] };
-  function hostAccessContains(cb) {
-    if (!api.permissions || !api.permissions.contains) {
-      cb(null);
-      return;
-    }
-    var done = false;
-    function finish(v) {
-      if (done) return;
-      done = true;
-      cb(typeof v === "boolean" ? v : null);
-    }
-    try {
-      var r = api.permissions.contains(HOST_ACCESS,
-        function (g) { finish(g); });
-      if (r && typeof r.then === "function") {
-        r.then(function (g) { finish(g); },
-               function () { finish(null); });
-      }
-    } catch (e) { finish(null); }
-  }
-
-  // One grant flow at a time: the Gmail tab that asked, and
-  // the grant tab opened for it. The result reaches the
-  // panel three ways, whichever lands first — the grant
-  // page's own "grant-result" message (relayed below),
-  // permissions.onAdded (the grant landing by any route),
-  // and the grant tab closing (the user dismissed the ask
-  // unanswered: the panel settles on the current truth).
-  // The panel also re-checks contains() itself when its
-  // window regains focus, so a missed relay cannot strand
-  // the flow.
-  var grantFlow = null; // { tabId, grantTabId }
-  function relayGrantResult(granted) {
-    if (!grantFlow || grantFlow.tabId == null) return;
-    var tabId = grantFlow.tabId;
-    grantFlow = null;
-    if (!api.tabs || !api.tabs.sendMessage) return;
-    var msg = { sa: 1, kind: "host-grant-result",
-      granted: !!granted };
-    try {
-      var r = api.tabs.sendMessage(tabId, msg,
-        function () {
-          // Swallow lastError: a panel that navigated
-          // away mid-flow is a normal outcome.
-          try { void api.runtime.lastError; } catch (e) {}
-        });
-      if (r && typeof r.then === "function") {
-        r.then(function () {}, function () {});
-      }
-    } catch (e) {}
-  }
-  function settleGrantFlow() {
-    if (!grantFlow) return;
-    hostAccessContains(function (g) {
-      if (g === true) relayGrantResult(true);
-    });
-  }
-  if (api.permissions && api.permissions.onAdded) {
-    api.permissions.onAdded.addListener(settleGrantFlow);
-  }
-  if (api.tabs && api.tabs.onRemoved) {
-    api.tabs.onRemoved.addListener(function (tabId) {
-      if (grantFlow && grantFlow.grantTabId === tabId) {
-        hostAccessContains(function (g) {
-          relayGrantResult(g === true);
-        });
-      }
-    });
-  }
-  function openGrantPage(sender, sendResponse) {
-    grantFlow = { tabId: (sender && sender.tab)
-      ? sender.tab.id : null, grantTabId: null };
-    if (!api.tabs || !api.tabs.create) {
-      sendResponse({ opened: false });
-      return;
-    }
-    var url = api.runtime.getURL("popup.html") +
-      "?sa-grant=hosts";
-    var answered = false;
-    function opened(tab) {
-      if (answered) return;
-      answered = true;
-      if (tab && grantFlow) grantFlow.grantTabId = tab.id;
-      sendResponse({ opened: !!tab });
-    }
-    try {
-      var r = api.tabs.create({ url: url }, opened);
-      if (r && typeof r.then === "function") {
-        r.then(opened, function () { opened(null); });
-      }
-    } catch (e) { opened(null); }
-  }
-
+  // v1.0.126 (1.0.89-RC15, Michael's ruling, Dec 8
+  // 2026): the all-sites access is declared at install
+  // again — the manifest's host_permissions carry
+  // https://*/* + http://*/*, as they did through
+  // v1.0.99. The v1.0.100 optional-grant flow (the
+  // access-check and grant message kinds, the grant
+  // page, the relay) is deleted outright:
+  // the site probe and the redirect walk below simply
+  // run. See queued-fixes.md item 15.
   // v1.0.95: the redirect walk, for the panel's Payload
   // domains section. On the user's click ONLY (the panel
   // never asks on its own — following a spam link is a
@@ -443,30 +340,6 @@
     if (msg.kind === "crtsh") {
       crtsh(msg.domain).then(sendResponse);
       return true;
-    }
-    if (msg.kind === "perm-hosts") {
-      // v1.0.100: the panel's all-sites access check (the
-      // content script has no permissions API of its own).
-      // granted is true / false, or null when the API can't
-      // answer — the panel treats null as "behave as the
-      // pre-v1.0.100 builds did" and asks nothing.
-      hostAccessContains(function (g) {
-        sendResponse({ granted: g });
-      });
-      return true;
-    }
-    if (msg.kind === "grant-hosts") {
-      // v1.0.100: open the grant page for the panel; the
-      // answer comes back through relayGrantResult.
-      openGrantPage(sender, sendResponse);
-      return true;
-    }
-    if (msg.kind === "grant-result") {
-      // v1.0.100: the grant page reporting its prompt's
-      // outcome — relay it to the panel tab that asked.
-      relayGrantResult(!!msg.granted);
-      sendResponse({ relayed: true });
-      return false;
     }
     return false;
   });

@@ -65,8 +65,8 @@ function ok(name, cond, extra) {
 
 // ---------- identity ----------
 ok("manifest version is 1.0.88",
-  manifest.version === "1.0.88", "got " + manifest.version);
-ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC17.88 tag)",
+  manifest.version === "1.0.89", "got " + manifest.version);
+ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC20.89 tag)",
   contentSrc.indexOf('var SA_BUILD_LABEL = "";') !== -1);
 
 // ---------- (2) the PID lane in slate, under a divider ----------
@@ -140,11 +140,13 @@ ok("saLaneGroupOf + saRegroupStack are defined",
   contentSrc.indexOf(
     "function saLaneGroupOf(toggle, unitEls) {") !== -1 &&
   contentSrc.indexOf("function saRegroupStack(stack) {") !== -1);
-ok("regroupLanes runs at the five settle points " +
-  "(v1.0.108/RC14: the post-grant refresh is the fifth — " +
-  "the panel re-settles after the website check runs " +
-  "against the open message)",
-  (contentSrc.match(/regroupLanes\(\);/g) || []).length === 5,
+// RC15 re-pin: back to FOUR settle points — RC14's
+// fifth (the post-grant refresh) is deleted with the
+// grant machinery (item 15).
+ok("regroupLanes runs at the four settle points " +
+  "(RC15 re-pin of the RC14 five: the post-grant " +
+  "refresh is deleted with the grant machinery)",
+  (contentSrc.match(/regroupLanes\(\);/g) || []).length === 4,
   "got " + (contentSrc.match(/regroupLanes\(\);/g) || []).length);
 ok("the legit bucket is exempt from the regroup",
   contentSrc.indexOf('if (a.bucket === "legit") return;') !== -1);
@@ -403,37 +405,51 @@ ok("RC08: the legit promotion still puts the PID lane " +
   contentSrc.indexOf(
     "stack.insertBefore(pidToggle, stack.firstChild);")
     !== -1);
-ok("RC08: exactly two one-box permission asks are built",
+// RC15 re-pins: the RC10 grant surface is DELETED
+// outright (item 15) — no box, no button, no styles,
+// no labels.
+ok("RC15: NO permission ask is built — the RC10 " +
+  "one-box grant surface is deleted outright",
   (contentSrc.match(/"class": "sf-perm-box"/g) || [])
-    .length === 2);
-ok("RC08: both grant buttons are plain in-box buttons",
+    .length === 0);
+ok("RC15: no grant button and no perm-box styles remain",
   (contentSrc.match(/"class": "sf-perm-btn"/g) || [])
-    .length === 2 &&
-  cssSrc.indexOf(".sf-perm-box") !== -1 &&
-  cssSrc.indexOf(".sf-perm-btn") !== -1);
-ok("RC08: the website-check grant label names the add-on",
+    .length === 0 &&
+  cssSrc.indexOf(".sf-perm-box") === -1 &&
+  cssSrc.indexOf(".sf-perm-btn") === -1);
+ok("RC15: every grant label is gone (the shared one " +
+  "and both per-check labels)",
   contentSrc.indexOf(
-    '"Grant Spam Avenger permission and check"') !== -1);
-ok("RC08: the walk grant label names the add-on",
+    '"Grant Spam Avenger permission"') === -1 &&
   contentSrc.indexOf(
-    '"Grant Spam Avenger permission and walk"') !== -1);
+    '"Grant Spam Avenger permission and check"') === -1 &&
+  contentSrc.indexOf(
+    '"Grant Spam Avenger permission and walk"') === -1);
+ok("RC10: the walk carries no grant surface of its own",
+  contentSrc.indexOf('"sf-walk-grant"') === -1 &&
+  contentSrc.indexOf('"sf-walk-perm-box"') === -1);
 ok("RC08: no standalone lane-style 'Grant permission' " +
   "button remains",
   contentSrc.indexOf('"Grant permission"') === -1);
-ok("RC08: the website-check box note is the ruled copy",
-  contentSrc.indexOf('"Website check not run."') !== -1 &&
-  contentSrc.indexOf("Whether the sender\\u2019s domain " +
-    "has a real ") !== -1 &&
-  contentSrc.indexOf("the add-on to reach other sites.")
-    !== -1);
-ok("RC08: the walk's pre-click state line — v1.0.107 " +
-  "(RC13) makes it name the new tab: the ask opens the " +
-  "grant tab, which the RC06 copy never said",
+ok("RC15: the ask's note copy is gone with the ask " +
+  "(the numbered list, the one-line tail — all of it)",
+  contentSrc.indexOf('"Two checks need your permission."')
+    === -1 &&
+  contentSrc.indexOf("1. Website check \\u2014 whether the ")
+    === -1 &&
   contentSrc.indexOf(
-    "You\\u2019ll be asked in a new tab ") !== -1 &&
+    "sender\\u2019s domain has a real website, ") === -1 &&
+  contentSrc.indexOf("one of the forgery tells.") === -1 &&
+  contentSrc.indexOf("One grant covers both") === -1);
+ok("RC15: the walk carries no pre-click state line " +
+  "at all (the RC10 pointer line is deleted, not " +
+  "reworded)",
+  contentSrc.indexOf("the same single grant the ")
+    === -1 &&
+  contentSrc.indexOf("Grant it in the ") === -1 &&
   contentSrc.indexOf(
-    "You\\u2019ll be asked when you click.") === -1 &&
-  contentSrc.indexOf('"sf-walk-perm-note"') !== -1);
+    "You\\u2019ll be asked in a new tab ") === -1 &&
+  contentSrc.indexOf('"sf-walk-perm-note"') === -1);
 
 // ---------- RC09 (v1.0.103): Forward's plain label +
 // the Blocked lanes accordion ----------
@@ -463,20 +479,22 @@ ok("RC09: the Blocked group builds a disclosure toggle " +
   contentSrc.indexOf('"class": "sf-blocked-body"') !== -1 &&
   cssSrc.indexOf(".sf-blocked-toggle") !== -1 &&
   cssSrc.indexOf(".sf-blocked-body") !== -1);
-ok("RC09: both Blocked header lines exist (plain + " +
-  "permission)",
+// RC15 re-pins: the permission header variant and
+// its perm-box gate are deleted — one header, always.
+ok("RC15: only the plain Blocked header line exists " +
+  "(the permission variant is deleted)",
   contentSrc.indexOf(
     '"Blocked lanes \\u2014 click for details"') !== -1 &&
   contentSrc.indexOf(
-    '"Blocked lanes \\u2014 one check needs your "') !== -1 &&
+    '"Blocked lanes \\u2014 one check needs your "') === -1 &&
   contentSrc.indexOf(
-    '"permission \\u2014 click for details"') !== -1);
-ok("RC09: the permission header is gated on the perm " +
-  "box riding in the group",
+    '"permission \\u2014 click for details"') === -1);
+ok("RC15: no perm-box gate remains in the Blocked " +
+  "header construction",
   contentSrc.indexOf(
-    '.indexOf(" sf-perm-box ") !== -1') !== -1 &&
+    '.indexOf(" sf-perm-box ") !== -1') === -1 &&
   contentSrc.indexOf(
-    'bn.querySelector(".sf-perm-box")') !== -1);
+    'bn.querySelector(".sf-perm-box")') === -1);
 ok("RC09: the Blocked toggle starts collapsed and is " +
   "not persisted",
   contentSrc.indexOf("var blockedOpen = false;") !== -1 &&

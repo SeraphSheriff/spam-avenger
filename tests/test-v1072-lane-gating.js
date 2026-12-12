@@ -64,16 +64,21 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest / wiring ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.88",
+ok("manifest version is 1.0.73", manifest.version === "1.0.89",
   manifest.version);
 ok("manifest declares the background worker (both keys)",
   manifest.background &&
   manifest.background.service_worker === "background.js" &&
   Array.isArray(manifest.background.scripts) &&
   manifest.background.scripts[0] === "background.js");
-ok("manifest optional host permissions cover arbitrary site checks",
-  (manifest.optional_host_permissions || []).indexOf("https://*/*") !== -1 &&
-  (manifest.optional_host_permissions || []).indexOf("http://*/*") !== -1 &&
+// RC15 re-pin: the wildcards moved from
+// optional_host_permissions into host_permissions
+// (declared at install, item 15) — no optional hosts
+// remain.
+ok("manifest host permissions cover arbitrary site checks (declared at install since v1.0.130/RC15 — no optional host permissions remain)",
+  manifest.optional_host_permissions === undefined &&
+  (manifest.host_permissions || []).indexOf("https://*/*") !== -1 &&
+  (manifest.host_permissions || []).indexOf("http://*/*") !== -1 &&
   manifest.host_permissions.indexOf("https://crt.sh/*") !== -1);
 ok("permissions stay storage-only",
   JSON.stringify(manifest.permissions) ===

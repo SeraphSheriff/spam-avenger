@@ -44,7 +44,7 @@ function count(hay, needle) {
   return hay.split(needle).length - 1;
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.89",
   "got " + manifest.version);
 
 // The sentences themselves are unchanged (the lib constants

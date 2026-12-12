@@ -1,6 +1,6 @@
 # Privacy Policy — Spam Avenger for Gmail
 
-Last updated: November 6, 2026
+Last updated: December 8, 2026
 
 **Short version: this extension does not collect, store, transmit, or
 sell any of your personal data. Period.**
@@ -115,13 +115,13 @@ never about you:
   Gmail and read the headers of the message you choose to analyze.
 - **Host access to the RDAP and DNS endpoints above** — required for
   the IP-ownership and domain-registration lookups described above.
-- **Host access to websites generally** — optional, and asked for
-  only when you use the redirect walk or the website checks
-  described above: the panel can only tell whether a spam or
-  phishing domain has a live site (and who hosts the page a message
-  links to) by fetching that site's home page, and the domains
-  involved are, by definition, arbitrary. Nothing else in the
-  extension uses it, and every other feature works without it.
+- **Host access to websites generally** — declared at install,
+  for the website checks and the redirect walk described above:
+  the panel can only tell whether a spam or phishing domain has a
+  live site (and who hosts the page a message links to) by
+  fetching that site, and the domains involved are, by
+  definition, arbitrary. The section below explains exactly what
+  this access is used for — and what it is not used for.
 - **Storage** — required to hold the case details locally, in your
   browser only, so the FTC and Google Safe Browsing report forms can
   be pre-filled as described above; and to keep the name, email, ZIP,
@@ -130,6 +130,55 @@ never about you:
 - **Access to safebrowsing.google.com and reportfraud.ftc.gov** —
   required to run that pre-filling on the report pages you open. The
   extension never submits those forms for you.
+
+## Why access to all websites?
+
+Firefox describes the websites permission as "access your data
+for all websites." That wording is much broader than what this
+extension does, so here is the whole truth of it, in both
+directions.
+
+**Why it is needed at all.** The domain a spam came from, and the
+domains its links point to, are unknown until you open the
+message. Tracing them means asking the internet about whatever
+domain the spam itself names — there is no fixed list of sites
+the extension could ask permission for in advance.
+
+**What the access is actually used for — the complete list:**
+
+- **RDAP lookups** on the sender's domain, the links' domains,
+  and the sending server's IP address, to read their public
+  registration records.
+- **DNS lookups** on those domains, for their public address and
+  mail records.
+- **Fetching the sender domain's home page**, to check whether a
+  real website exists there at all.
+- **Following the message's own links through their redirects**,
+  to see where they really go. Only the hops are recorded —
+  statuses and redirect targets, never page content.
+
+**What is sent, and to whom.** The only things that ever leave
+your browser for these lookups are the spam's own domain names
+and its sending IP address, sent to the public lookup services
+named in "What leaves your browser" above. Those are the
+**spammer's** identifiers, not yours. The extension does **not**
+send your email address, your name, or any other personally
+identifiable information about you to any lookup service.
+
+**What the access is NOT used for:**
+
+- It does not collect, store, or send the content of any page it
+  fetches. A website check grades whether the site answered; the
+  redirect walk reads nothing at all beyond each hop's status
+  and target. No page content leaves your browser, ever.
+- It does not track your browsing. It never looks at any site
+  you visit — it only fetches the specific addresses a spam
+  message itself names, when you click the shield on that
+  message.
+- It does not touch your other messages. Only the one message
+  you click on is analyzed.
+- Nothing fetched is sent anywhere else. There is no server, no
+  analytics, and no third party receiving any of it.
 
 ## Contact
 

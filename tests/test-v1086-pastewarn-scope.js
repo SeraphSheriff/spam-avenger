@@ -141,7 +141,6 @@ ok("the email-door call site pasteWarnEl(awsMail) exists, inside " +
   const fnText = src.slice(pasteDef.start, pasteDef.end + 1);
   const warnings = [];
   const fakeWindow = { SpamAvenger: {
-    PASTE_MODE_WARNING: "PASTE-WARN-TEXT",
     fitGivenComplaint: function (acct, complaint) {
       return complaint && complaint.__paste ? { mode: "paste" } : { mode: "direct" };
     } } };
@@ -150,8 +149,13 @@ ok("the email-door call site pasteWarnEl(awsMail) exists, inside " +
     "return " + fnText + ";");
   const pasteWarnEl = factory(fakeWindow, function () { return 0; }, fakeH);
   const el = pasteWarnEl({ __paste: true });
-  ok("moved pasteWarnEl returns the warning element on a paste plan",
-    !!el && warnings.length === 1 && warnings[0][2] === "PASTE-WARN-TEXT");
+  ok("moved pasteWarnEl returns the note element on a paste plan " +
+     "(RC19 re-pin, v1.0.130: the note's text is the steps only " +
+     "now — the lib's justification sentence is deleted and the " +
+     "helper no longer reads any lib warning text)",
+    !!el && warnings.length === 1 && warnings[0][2] ===
+      "Click the button below. In the draft that opens, click " +
+      "in the body, press Ctrl+A, then Ctrl+V, then click Send.");
   ok("moved pasteWarnEl returns null on a direct plan",
     pasteWarnEl({ __paste: false }) === null && warnings.length === 1);
 })();

@@ -90,13 +90,16 @@ function ok(name, cond, extra) {
 }
 
 // ---------- manifest: version bumped, NOTHING else grew ----------
-ok("manifest version is 1.0.73", manifest.version === "1.0.88",
+ok("manifest version is 1.0.73", manifest.version === "1.0.89",
   "got " + manifest.version);
 ok("permissions unchanged: storage only",
   JSON.stringify(manifest.permissions) === JSON.stringify(["storage"]));
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
 ok("host permissions = the set of 19 (the v1.0.72 set of 14 + v1.0.78's legalportal.godaddy.com + v1.0.82's two nameabuse hosts + v1.0.107's report.netcraft.com, deliberate — the guide pane's pages, deliberate — the GoDaddy filler's page)",
   Array.isArray(manifest.host_permissions) &&
-  manifest.host_permissions.length === 19);
+  manifest.host_permissions.length === 22);
 
 // ---------- extract the history helpers ----------
 const bMark = "// [sa-history-helpers-begin]";
@@ -704,7 +707,7 @@ ok("panel.css defines .sf-done-badge as the readable pill",
 
 // ---------- test2: in-session badges on the real buttons ----------
 const compBtnIdx = contentSrc.indexOf(
-  'acc.actionRow("sf-sec-complaint",');
+  'var compRow = acc.actionRow("sf-sec-complaint",');
 ok("the flat row's click badges the complaint row in-session " +
   "(v1.0.107/RC13: the row is the button and the badge target)",
   compBtnIdx !== -1 &&
@@ -747,9 +750,10 @@ ok("test5: formBtn handler — one shared `now` badges button + " +
 ok("complaint recording lives ONLY in the button handlers " +
    "(two at v1.0.66; v1.0.74 adds the third — the AWS " +
    "email door's Open-in-Gmail button, a real launch of " +
-   "the same lane)",
+   "the same lane; v1.0.113 adds the fourth — the Google " +
+   "kit's guided row, the same lane's guided launch)",
   (contentSrc.match(/recordLaunched\("complaint"\)/g) || [])
-    .length === 3);
+    .length === 4);
 
 // ---------- test5: the label-swap hazard is structurally gone ----------
 ok("test5: neither complaint button's whole textContent is " +

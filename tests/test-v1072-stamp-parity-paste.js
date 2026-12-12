@@ -47,7 +47,7 @@ function count(hay, needle) {
   return hay.split(needle).length - 1;
 }
 
-ok("manifest version stays 1.0.73", manifest.version === "1.0.88",
+ok("manifest version stays 1.0.73", manifest.version === "1.0.89",
   "got " + manifest.version);
 
 // ---------- parity: registrations and pushes ----------
@@ -232,11 +232,11 @@ ok("paste 3: fitForCompose falls to paste with the stub, " +
   })());
 
 // ---------- paste 2: the panel warns before the click ----------
-ok("paste 2: the warning text is Michael's, exported from the lib",
-  analyze.PASTE_MODE_WARNING ===
-    "This complaint is too long to send across automatically. " +
-    "It opens in Gmail as a short note \u2014 the full text is " +
-    "copied for you, and you paste it in.",
+ok("paste 2: the warning text is DELETED from the lib " +
+  "(RC19 re-pin, v1.0.130 — Michael's RC18 live-test " +
+  "ruling: instructions only, no mechanism justification " +
+  "on the panel; the panel note is the steps alone)",
+  analyze.PASTE_MODE_WARNING === undefined,
   "got: " + analyze.PASTE_MODE_WARNING);
 ok("paste 2: an under-threshold complaint fits direct (no warning)",
   (function () {
@@ -255,21 +255,34 @@ ok("paste 2: the mail lane's standing warning is GONE " +
     "plan = window.SpamAvenger.fitForCompose(") !== -1 &&
   contentSrc.indexOf(
     "compRow.labelEl.textContent =") !== -1);
-ok("paste 2: the lib warning text still backs the surviving lanes",
-  contentSrc.indexOf("window.SpamAvenger.PASTE_MODE_WARNING") !== -1);
+ok("paste 2: no lane reads a lib warning text any more " +
+  "(RC19 re-pin: pasteWarnEl builds the steps-only note " +
+  "itself; the surviving renders — the payload block and " +
+  "the hyperscaler door — take it from the helper)",
+  contentSrc.indexOf("window.SpamAvenger.PASTE_MODE_WARNING") === -1 &&
+  contentSrc.indexOf(
+    '"Click the button below. In the draft that " +') !== -1);
 ok("paste 2: the domain lanes share one pasteWarnEl helper on the same fit",
   contentSrc.indexOf("function pasteWarnEl(complaint)") !== -1 &&
   contentSrc.indexOf(
     "plan = window.SpamAvenger.fitGivenComplaint(") !== -1 &&
   contentSrc.indexOf('plan.mode !== "paste"') !== -1);
-ok("paste 2: only the link host section still places the warning " +
-  "(v1.0.107/RC13: the website and registrar email lanes are " +
-  "flat rows — wireCompose's label swap carries their signal; " +
-  "the payload rows keep theirs through the same helper)",
+ok("paste 2: the link host section no longer places the " +
+  "note at all (v1.0.107/RC13: the website and registrar " +
+  "email lanes are flat rows — wireCompose's label swap " +
+  "carries their signal; the payload rows keep theirs " +
+  "through the same helper) (RC19 re-pin, v1.0.130: the " +
+  "link host's prediction still runs — it drives the " +
+  "button's paste label and the face's one instruction " +
+  "line — but the note element itself is never appended " +
+  "on this lane, and the RC08 naming call is gone)",
   contentSrc.indexOf("var wPaste = pasteWarnEl(a.websiteComplaint);") === -1 &&
   contentSrc.indexOf("var lPaste = pasteWarnEl(a.linkComplaint);") !== -1 &&
   contentSrc.indexOf("var rPaste = pasteWarnEl(a.registrarComplaint);") === -1 &&
-  contentSrc.indexOf("if (lPaste) lw.appendChild(lPaste);") !== -1);
+  contentSrc.indexOf("lw.appendChild(lPaste);") === -1 &&
+  contentSrc.indexOf("namePasteWarn(lPaste,") === -1 &&
+  contentSrc.indexOf(
+    "lw.appendChild(payloadKitAccordion(lDetNodes,") !== -1);
 ok("paste 2: exactly one sf-paste-warn render site (the helper)",
   count(contentSrc, "sf-paste-warn") === 1,
   "got " + count(contentSrc, "sf-paste-warn"));

@@ -59,8 +59,8 @@ function slice(from, to) {
 
 // ---------- identity ----------
 ok("manifest version is 1.0.88",
-  manifest.version === "1.0.88", "got " + manifest.version);
-ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC17.88 tag)",
+  manifest.version === "1.0.89", "got " + manifest.version);
+ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC20.89 tag)",
   contentSrc.indexOf('var SA_BUILD_LABEL = "";') !== -1);
 
 // ---------- (4) the header ----------
@@ -94,8 +94,8 @@ ok("header: the internal version appears nowhere in " +
     .indexOf("(") === -1);
 ok("header: a published build still reads name · " +
   "plain version",
-  hdrSandbox.saHeaderText("", "1.0.88") ===
-    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.88");
+  hdrSandbox.saHeaderText("", "1.0.89") ===
+    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.89");
 ok("header: showPanel's version span renders empty " +
   "in RC mode (the span and its click stay)",
   contentSrc.indexOf('SA_BUILD_LABEL ? ""') !== -1 &&

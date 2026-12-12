@@ -106,22 +106,25 @@ function extractFn(src, name) {
 }
 
 // ---------- package identity ----------
-ok("manifest: version is 1.0.88 (the publish " +
-   "relabel of the RC17 build — internal 1.0.111's " +
+ok("manifest: version is 1.0.89 (the publish " +
+   "relabel of the RC20 build — internal 1.0.131's " +
    "code under the store version; the relabel is " +
    "packaging, not a code change)",
-  manifest.version === "1.0.88");
+  manifest.version === "1.0.89");
 const labelMatch = contentSrc.match(
   /var SA_BUILD_LABEL = "([^"]*)";/);
 ok("label: this package's SA_BUILD_LABEL is \"\" — " +
-   "the publish relabel emptied the RC17 tag, so " +
-   "the header reads 'Spam Avenger · 1.0.88'",
+   "the publish relabel emptied the RC20 tag, so " +
+   "the header reads 'Spam Avenger · 1.0.89'",
   !!labelMatch && labelMatch[1] === "");
+// RC15 re-pin: the set is 22 since v1.0.130 — the two
+// all-sites wildcards are declared in host_permissions
+// again (queued-fixes.md item 15).
 ok("manifest: host_permissions carry api.github.com " +
    "for the update check (18 in the set)",
   (manifest.host_permissions || []).indexOf(
     "https://api.github.com/*") !== -1 &&
-  manifest.host_permissions.length === 19);
+  manifest.host_permissions.length === 22);
 const rfEntry = (manifest.content_scripts || []).filter(
   function (cs) {
     return (cs.js || []).join(" ").indexOf("reportfill") !== -1;
@@ -164,8 +167,8 @@ ok("header: an RC build composes name · tag only — " +
     .indexOf("1.0.94") === -1);
 ok("header: a published build composes name · plain " +
    "version — no parentheses, no dangling separator",
-  cSandbox.saHeaderText("", "1.0.88") ===
-    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.88");
+  cSandbox.saHeaderText("", "1.0.89") ===
+    "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.89");
 
 ok("compare: newer / equal / ahead, numerically " +
    "(1.0.9 < 1.0.10, never lexical)",
@@ -709,8 +712,14 @@ function loadFill(doc) {
 // ---------- the hard rules, by source ----------
 const cfStart = reportfillSrc.indexOf(
   "/* ---------------- Cloudflare abuse form");
+// v1.0.115: the CleanDNS section follows Cloudflare's
+// in the file now — bound the slice at its header so
+// this pin stays about the Cloudflare section alone.
+const cfEnd = reportfillSrc.indexOf(
+  "/* ---------------- CleanDNS (Porkbun) phishing form");
 const cfSection = cfStart === -1 ? "" :
-  reportfillSrc.slice(cfStart);
+  reportfillSrc.slice(cfStart,
+    cfEnd === -1 ? undefined : cfEnd);
 ok("hard rules: the Cloudflare section still clicks " +
    "nothing at all (no .click() anywhere)",
   cfStart !== -1 && cfSection.indexOf(".click(") === -1);

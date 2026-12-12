@@ -61,8 +61,8 @@ function extractFn(src, name) {
 
 // ---------- identity ----------
 ok("manifest version is 1.0.88",
-  manifest.version === "1.0.88", "got " + manifest.version);
-ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC17.88 tag)",
+  manifest.version === "1.0.89", "got " + manifest.version);
+ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC20.89 tag)",
   contentSrc.indexOf('var SA_BUILD_LABEL = "";') !== -1);
 const hdrSandbox = {};
 vm.runInNewContext(extractFn(contentSrc, "saHeaderText"),
@@ -239,14 +239,18 @@ ok("legend driven: expanded restores the body, " +
   legendSandbox.legendBody.style.display === "" &&
   legendSandbox.legendCaret.textContent === "\u25BE" &&
   legendSandbox.legendToggle.attrs["aria-expanded"] === "true");
-ok("bare text: both Blocked header variants still " +
-  "carry 'click for details' (unchanged)",
+// RC15 re-pin: only ONE Blocked header variant
+// remains — the permission variant was deleted with
+// the grant ask (item 15).
+ok("bare text: the one remaining Blocked header still " +
+  "carries 'click for details'; the permission variant " +
+  "is deleted (RC15)",
   contentSrc.indexOf(
     '"Blocked lanes \\u2014 click for details"') !== -1 &&
   contentSrc.indexOf(
-    '"Blocked lanes \\u2014 one check needs your "') !== -1 &&
+    '"Blocked lanes \\u2014 one check needs your "') === -1 &&
   contentSrc.indexOf(
-    '"permission \\u2014 click for details"') !== -1);
+    '"permission \\u2014 click for details"') === -1);
 
 // ---------- (4a) Netcraft: the lib builder, driven ----------
 const LEAD = "https://secure-sign-verify.xyz/login";

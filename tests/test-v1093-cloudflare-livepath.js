@@ -83,8 +83,8 @@ function finish() {
 // ---------- manifest ----------
 ok("manifest: version is 1.0.95 (the v1.0.88 RC01 " +
    "package — internal build 1.0.95; the publish relabel " +
-   "will land this code as 1.0.88)",
-  manifest.version === "1.0.88");
+   "will land this code as 1.0.89)",
+  manifest.version === "1.0.89");
 
 // ---------- the build label ----------
 const labelMatch = contentSrc.match(
@@ -94,9 +94,9 @@ ok("label: the SA_BUILD_LABEL constant exists in " +
   !!labelMatch);
 const buildLabel = labelMatch ? labelMatch[1] : null;
 ok("label: this package's label is \"\" — the " +
-   "publish relabel emptied the v1.0.88 cycle's RC tag " +
-   "(the last candidate was RC17, internal build " +
-   "1.0.111): a published build carries no tag, so " +
+   "publish relabel emptied the v1.0.89 cycle's RC tag " +
+   "(the last candidate was RC20, internal build " +
+   "1.0.131): a published build carries no tag, so " +
    "the header reads name · plain version",
   buildLabel === "");
 ok("label: the header composes name + label from the " +
@@ -109,7 +109,7 @@ ok("label: the header composes name + label from the " +
   contentSrc.indexOf("\" (\" + SF_VERSION + \")\"") === -1 &&
   contentSrc.indexOf("getManifest") !== -1);
 ok("label: the composed header text for this package " +
-   "reads 'Spam Avenger · 1.0.88' (the published mode of " +
+   "reads 'Spam Avenger · 1.0.89' (the published mode of " +
    "the composition since v1.0.106 — an empty label " +
    "shows name and the plain version; a carried label " +
    "would show name and tag only, the tag carrying " +
@@ -120,7 +120,7 @@ ok("label: the composed header text for this package " +
   "\uD83D\uDEE1\uFE0F Spam Avenger" +
     (buildLabel ? " \u00B7 " + buildLabel
                 : " \u00B7 " + manifest.version) ===
-  "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.88");
+  "\uD83D\uDEE1\uFE0F Spam Avenger \u00B7 1.0.89");
 
 // ---------- the real message through the real analyzer ----------
 // The saved original of the Nov 25 luxury-bags message:

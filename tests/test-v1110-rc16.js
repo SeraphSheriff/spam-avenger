@@ -79,8 +79,8 @@ function findAll(root, pred) {
 
 // ---------- identity ----------
 ok("manifest version is 1.0.88",
-  manifest.version === "1.0.88", "got " + manifest.version);
-ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC17.88 tag)",
+  manifest.version === "1.0.89", "got " + manifest.version);
+ok("SA_BUILD_LABEL is \"\" (published build \u2014 the relabel emptied the RC20.89 tag)",
   contentSrc.indexOf('var SA_BUILD_LABEL = "";') !== -1);
 const hdrSandbox = {};
 vm.runInNewContext(extractFn(contentSrc, "saHeaderText"),
@@ -457,6 +457,11 @@ function driveRow(launched) {
     extractFn(contentSrc, "payloadCopyOpen") + "\n" +
     extractFn(contentSrc, "payloadCfCopyOpen") + "\n" +
     extractFn(contentSrc, "payloadEmailBlock") + "\n" +
+    // 1.0.89-RC10: the Netcraft leg now calls the
+    // accordion helper (its explainer rides in the
+    // collapsed disclosure), so the driven sandbox
+    // supplies it like the other row helpers.
+    extractFn(contentSrc, "payloadKitAccordion") + "\n" +
     extractFn(contentSrc, "payloadRowEl") +
     "\n;({ row: payloadRowEl });", sandbox);
   return { api: api, stashCalls: stashCalls };
